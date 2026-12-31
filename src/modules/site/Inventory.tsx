@@ -18,7 +18,7 @@ export function Inventory() {
   const categories = [...new Set(db.materials.map((m) => m.category))];
   return (
     <>
-      <PageHeader title="Site Inventory" hint="Stock is calculated from receipts, issues and recorded adjustments. Click a row for its movement history.">
+      <PageHeader title="Site Inventory">
         {can(db, user, 'stock.adjust') && <Button onClick={() => setEntry(true)}>Opening stock / Adjustment</Button>}
       </PageHeader>
       <Card flush>
@@ -65,7 +65,7 @@ function EntryModal({ onClose }: { onClose: () => void }) {
         <Field label="Site"><Select value={f.siteId} placeholder="Select site" options={siteIds.map((id) => ({ value: id, label: siteName(id) }))} onChange={(siteId) => setF({ ...f, siteId })} /></Field>
         <Field label="Material"><Combo value={f.materialId} options={db.materials.map((m) => ({ value: m.id, label: m.name, hint: m.unit }))} onChange={(materialId) => setF({ ...f, materialId })} /></Field>
         <Field label="Entry type"><Select value={f.type} options={['Adjustment', 'Opening']} onChange={(t) => setF({ ...f, type: t as 'Opening' })} /></Field>
-        <Field label={`Quantity ${unit(f.materialId)}`} hint={f.type === 'Adjustment' ? 'Use a minus sign to reduce stock (damage, loss).' : undefined}><Input type="number" step="any" value={f.qty} onChange={(e) => setF({ ...f, qty: e.target.value })} /></Field>
+        <Field label={`Quantity ${unit(f.materialId)}`}><Input type="number" step="any" value={f.qty} onChange={(e) => setF({ ...f, qty: e.target.value })} /></Field>
         <Field label="Reason" required><Input value={f.remarks} onChange={(e) => setF({ ...f, remarks: e.target.value })} /></Field>
         <div className="flex justify-end"><Button type="submit">Save entry</Button></div>
       </form>

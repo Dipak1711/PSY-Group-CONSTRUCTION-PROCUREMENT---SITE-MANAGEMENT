@@ -20,7 +20,7 @@ export function Receiving() {
   const receiver = can(db, user, 'grn.create');
   return (
     <>
-      <PageHeader title="Material Receiving" back={po ? '/receiving' : undefined} hint={po ? 'Enter what arrived.' : 'Click a purchase order to record its delivery.'} />
+      <PageHeader title="Material Receiving" back={po ? '/receiving' : undefined} />
       {po ? (receiver ? <ReceiveForm key={po.id} poId={po.id} onDone={() => setParams({})} /> : <NextStep>Only the Storekeeper can record a receipt. <Link className="font-bold underline" to={`/orders/${po.id}`}>View delivery status</Link></NextStep>) : (
         <Card flush>
           <Table name="Deliveries awaited" rows={open} empty="All purchase orders are fully received." onRow={(o) => setParams({ po: o.id })} columns={[
@@ -83,7 +83,7 @@ function ReceiveForm({ poId, onDone }: { poId: string; onDone: () => void }) {
           <Field label="Receiving date" required><Input type="date" max={today()} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
           <Field label="Challan number" required><Input value={f.challanNo} onChange={(e) => setF({ ...f, challanNo: e.target.value })} placeholder="CH-1024" /></Field>
           <Field label="Vehicle number" required><Input value={f.vehicle} onChange={(e) => setF({ ...f, vehicle: e.target.value })} placeholder="GJ18AB1234" /></Field>
-          <Field label="Challan photo / PDF" hint="Photos are compressed automatically. PDF up to 700 KB."><input type="file" accept="image/*,application/pdf" className={inputCls} onChange={(e) => setFile(e.target.files?.[0])} /></Field>
+          <Field label="Challan photo / PDF"><input type="file" accept="image/*,application/pdf" className={inputCls} onChange={(e) => setFile(e.target.files?.[0])} /></Field>
           <Field label="Remarks" className="sm:col-span-2"><Input value={f.remarks} onChange={(e) => setF({ ...f, remarks: e.target.value })} /></Field>
         </div>
         <div className="mt-4 flex justify-end"><Button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save Receiving'}</Button></div>
@@ -98,7 +98,7 @@ export function Challans() {
   if (!siteIds.length) return <Empty text="No site assigned." />;
   return (
     <>
-      <PageHeader title="Delivery Challans" hint="Every delivery received at site, with its GRN." />
+      <PageHeader title="Delivery Challans" />
       <Card flush>
         <Table rows={rows} columns={[
           { head: 'GRN', cell: (g) => <b>{g.no}</b>, text: (g) => g.no },

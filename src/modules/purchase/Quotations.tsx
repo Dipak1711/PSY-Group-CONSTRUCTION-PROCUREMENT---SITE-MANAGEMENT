@@ -29,7 +29,7 @@ export function Quotations() {
   const entering = db.quotations.find((q) => q.id === entry);
   return (
     <>
-      <PageHeader title="Quotations" hint="Send each vendor their private link on WhatsApp, or type in rates received by phone.">
+      <PageHeader title="Quotations">
         {chosen && <Button variant="outline" onClick={() => setParams({})}>Show all requests</Button>}
         {admin && <Button onClick={() => setAdding(true)}><Plus size={16} />Add Quotation</Button>}
         {chosen && <Link to={`/comparison/${chosen}`}><Button>Compare rates</Button></Link>}
@@ -92,7 +92,7 @@ export function ComparisonList() {
   const rows = db.requests.filter((r) => db.quotations.some((q) => q.requestId === r.id)).reverse();
   return (
     <>
-      <PageHeader title="Rate Comparison" hint="Open a request to compare vendor rates side by side." />
+      <PageHeader title="Rate Comparison" />
       <Card flush>
         <Table rows={rows} onRow={(r) => go(`/comparison/${r.id}`)} empty="No quotations to compare yet." columns={[
           { head: 'Request', cell: (r) => <b>{r.no}</b>, text: (r) => r.no },
@@ -166,20 +166,18 @@ export function Comparison() {
         {r.status === 'Approved' && can(db, user, 'po.create') && <Button variant="success" onClick={() => { const res = act((d) => P.generatePOs(d, user, r.id), 'Purchase Order generated.'); if (res) go(res.value.length === 1 ? `/orders/${res.value[0]}` : '/orders'); }}>Generate Purchase Order</Button>}
         <span className="self-center"><Badge>{r.status}</Badge></span>
       </PageHeader>
-      {collecting && <NextStep tone={r.status === 'Returned to Purchase' ? 'red' : 'gold'}>{r.status === 'Returned to Purchase' ? <>Partner returned this: <b>{r.history[r.history.length - 1].remarks}</b></> : <>Once rates are in, <b>click a vendor's column</b> to select it and send it to the <b>Partner</b>. No order is placed automatically.</>}</NextStep>}
-      {r.status === 'Partner Approval' && <NextStep>{deciding ? <>Check the selected vendor, change it in the table if needed, then <b>Approve</b>.</> : 'Waiting for Partner approval.'}</NextStep>}
-      {r.status === 'Approved' && <NextStep tone="green">Approved. {can(db, user, 'po.create') ? <>Click <b>Generate Purchase Order</b>.</> : 'The Purchase Manager will generate the PO.'}</NextStep>}
+      {r.status === 'Returned to Purchase' && <NextStep tone="red">Returned by Partner: <b>{r.history[r.history.length - 1].remarks}</b></NextStep>}
       {orders.length > 0 && <NextStep tone="green">Purchase Order(s): {orders.map((o) => <Link key={o.id} to={`/orders/${o.id}`} className="mr-3 font-bold underline">{o.no}</Link>)}</NextStep>}
 
       <div className="mb-4 grid gap-3 md:grid-cols-3">
         <Card>
           <p className="flex items-center gap-1.5 text-xs font-semibold text-gold"><Award size={15} />LOWEST COMPLETE ORDER</p>
-          {cmp.lowest ? <><p className="mt-1 font-bold text-ink">{vendorName(cmp.lowest.quote.vendorId)}</p><p className="text-2xl font-bold text-emerald-700">{money(cmp.lowest.total)}</p><p className="text-xs text-stone-500">{complete.length > 1 ? `Saves up to ${money(highest - cmp.lowest.total)} against the other vendors` : 'Only one complete quotation'}</p></> : <p className="mt-1 text-sm text-stone-500">No single vendor has quoted every material yet.</p>}
+          {cmp.lowest ? <><p className="mt-1 font-bold text-ink">{vendorName(cmp.lowest.quote.vendorId)}</p><p className="text-2xl font-bold text-emerald-700">{money(cmp.lowest.total)}</p><p className="text-xs text-stone-500">{complete.length > 1 ? `Saves ${money(highest - cmp.lowest.total)}` : 'Only one complete quote'}</p></> : <p className="mt-1 text-sm text-stone-500">No single vendor has quoted every material yet.</p>}
         </Card>
         <Card>
           <p className="text-xs font-semibold text-gold">ITEM-WISE BEST RATES</p>
           {Object.entries(cmp.best).map(([item, b]) => <p key={item} className="mt-1 flex justify-between gap-2 text-sm"><span>{itemLabel(item)} · {vendorName(b.vendorId)}</span><b>{money(b.rate)}</b></p>)}
-          {Object.keys(cmp.best).length > 0 && <p className="mt-2 border-t border-stone-100 pt-1.5 text-xs text-stone-500">Buying each item at its best rate: <b>{money(cmp.split.total)}</b> (includes each vendor's transport)</p>}
+          {Object.keys(cmp.best).length > 0 && <p className="mt-2 border-t border-stone-100 pt-1.5 text-xs text-stone-500">Total at best rates: <b>{money(cmp.split.total)}</b></p>}
         </Card>
         <Card>
           <p className="text-xs font-semibold text-gold">{decided ? 'APPROVED SELECTION' : r.status === 'Partner Approval' && !deciding ? 'SENT FOR APPROVAL' : choosing ? 'SELECTED VENDOR' : 'RECOMMENDED'}</p>

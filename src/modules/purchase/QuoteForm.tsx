@@ -37,7 +37,6 @@ export function QuoteForm({ quote, onSubmit, submitLabel, unlockFixed }: { unloc
           );
         })}
       </div>
-      <p className="mt-1 text-xs text-stone-400">Leave a rate blank if the material cannot be supplied.</p>
       <div className="mt-3 grid gap-3 sm:grid-cols-4">
         <Field label="Discount %"><NumberInput max={100} value={f.discountPct} onChange={(discountPct) => setF({ ...f, discountPct })} /></Field>
         <Field label="Transport charges (₹)"><NumberInput value={f.transport} onChange={(transport) => setF({ ...f, transport })} /></Field>

@@ -20,7 +20,7 @@ export function Requests() {
   const rows = db.requests.filter((r) => siteIds.includes(r.siteId) && (r.status !== 'Draft' || r.requestedBy === user.id || user.role === 'owner') && (tab === 'All' || groups[tab].includes(r.status))).reverse();
   return (
     <>
-      <PageHeader title="Material Requests" hint="Site requirements and their progress. Click a row to open it.">
+      <PageHeader title="Material Requests">
         {can(db, user, 'request.create') && <Button onClick={() => go('/requests/new')}><Plus size={16} />New Request</Button>}
       </PageHeader>
       <Tabs tabs={Object.keys(groups)} value={tab} onChange={setTab} />
@@ -68,7 +68,7 @@ export function RequestForm() {
   };
   return (
     <>
-      <PageHeader title={existing ? `Edit ${existing.no}` : 'New Material Request'} hint="Request number and date are filled automatically." back="/requests" />
+      <PageHeader title={existing ? `Edit ${existing.no}` : 'New Material Request'} back="/requests" />
       <Card className="mb-4">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Site" required><Select value={f.siteId} placeholder="Select site" onChange={(siteId) => setF({ ...f, siteId })} options={db.sites.filter((s) => siteIds.includes(s.id) && s.status === 'Active').map((s) => ({ value: s.id, label: siteName(s.id) }))} /></Field>
@@ -91,7 +91,7 @@ export function RequestForm() {
         <Button variant="outline" className="mt-3" onClick={() => setF({ ...f, items: [...f.items, { materialId: '', qty: 0 }] })}><Plus size={15} />Add Material</Button>
         <Field label="Remarks (optional)" className="mt-4"><textarea className={inputCls} rows={2} value={f.remarks} onChange={(e) => setF({ ...f, remarks: e.target.value })} /></Field>
       </Card>
-      {override && <NextStep>Admin edit: saving clears any approval and sends this request back to the quotation stage.</NextStep>}
+      {override && <NextStep>Saving clears any approval and returns this request to quotations.</NextStep>}
       <div className="flex justify-end gap-2">{override ? <Button onClick={() => save(false)}>Save changes</Button> : <><Button variant="outline" onClick={() => save(false)}>Save Draft</Button><Button onClick={() => save(true)}>Submit Request</Button></>}</div>
     </>
   );
@@ -122,8 +122,7 @@ export function RequestDetail() {
         {reviewer && <><Button variant="danger" onClick={() => setDecide('reject')}>Reject</Button><Button variant="outline" onClick={() => setDecide('return')}>Return for Clarification</Button><Button variant="success" onClick={() => setSourcing(true)}>Approve for Quotation</Button></>}
         {sourced && (user.role === 'owner' || user.role === 'purchase' || user.role === 'partner') && <Button onClick={() => go(`/comparison/${r.id}`)}>Open Rate Comparison</Button>}
       </PageHeader>
-      {reviewer && <NextStep>Check the materials below, then <b>Approve for Quotation</b> and choose vendors.</NextStep>}
-      {r.status === 'Returned' && <NextStep tone="red">Returned for clarification: <b>{r.history[r.history.length - 1].remarks}</b>. Edit and resubmit.</NextStep>}
+      {r.status === 'Returned' && <NextStep tone="red">Returned for clarification: <b>{r.history[r.history.length - 1].remarks}</b></NextStep>}
       <RequestProgress request={r} />
       <Card className="mb-4">
         <Details items={[['Site', siteName(r.siteId)], ['Required by', date(r.requiredDate)], ['Priority', <Badge>{r.priority}</Badge>], ['Remarks', r.remarks]]} />
@@ -166,7 +165,6 @@ function SourcingModal({ requestId, onClose }: { requestId: string; onClose: () 
   const set = (n: number, patch: Partial<P.SourcingLine>) => setPlan(plan.map((p, i) => (i === n ? { ...p, ...patch } : p)));
   return (
     <Modal title="Choose vendors" wide onClose={onClose}>
-      <p className="mb-3 text-sm text-stone-500">Use <b>Fixed rate</b> for regular materials with a standing price, or <b>Get quotations</b> to compare vendors.</p>
       {r.items.map((item, n) => {
         const p = plan[n], m = material(item.materialId)!;
         const setMethod = (method: 'fixed' | 'quote') => {
@@ -192,7 +190,7 @@ function SourcingModal({ requestId, onClose }: { requestId: string; onClose: () 
             ) : (
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="Vendor"><Select value={p.vendorIds[0] ?? ''} placeholder="Select vendor" options={vendorsFor(m.id).map((v) => ({ value: v.id, label: vendorName(v.id) }))} onChange={(v) => set(n, { vendorIds: v ? [v] : [], fixedRate: C.savedRate(db, v, m.id) })} /></Field>
-                <Field label={`Rate per ${m.unit} (₹)`} hint="Saved rate is filled in. A change is recorded in rate history."><NumberInput value={p.fixedRate ?? 0} onChange={(fixedRate) => set(n, { fixedRate })} /></Field>
+                <Field label={`Rate per ${m.unit} (₹)`}><NumberInput value={p.fixedRate ?? 0} onChange={(fixedRate) => set(n, { fixedRate })} /></Field>
               </div>
             )}
           </div>

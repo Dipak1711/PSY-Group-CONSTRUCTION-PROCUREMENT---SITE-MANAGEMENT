@@ -19,7 +19,7 @@ export function Reports() {
   const subtitle = [!skip('date') && (f.from || f.to) ? `Period: ${f.from ? date(f.from) : 'start'} to ${f.to ? date(f.to) : 'today'}` : 'All dates', f.site ? siteName(f.site) : 'All sites', f.vendor && !skip('vendor') ? vendorName(f.vendor) : ''].filter(Boolean).join(' · ');
   return (
     <>
-      <PageHeader title="Reports" hint="Calculated live from your transactions.">
+      <PageHeader title="Reports">
         <Button variant="outline" disabled={!rows.length} onClick={() => exportExcel(`${name} Report`, report.head, rows).then(() => toast('Excel file downloaded.'), () => toast('Excel export failed.', true))}><FileSpreadsheet size={15} />Excel</Button>
         <Button variant="outline" disabled={!rows.length} onClick={() => download(reportPdf(`${name} Report`, subtitle, report.head, rows), `${name} Report`)}><Download size={15} />PDF</Button>
       </PageHeader>

@@ -43,7 +43,7 @@ export function Payments() {
 
   return (
     <>
-      <PageHeader title="Payments" hint="Only fully approved bills can be paid. Advances need Owner authorisation.">
+      <PageHeader title="Payments">
         <Button variant="outline" disabled={!rows.length} onClick={excel}><FileSpreadsheet size={15} />Excel</Button>
         <Button variant="outline" disabled={!rows.length} onClick={pdf}><Download size={15} />PDF</Button>
         {creator && <Button onClick={() => setOpen(true)}><Plus size={16} />Record Payment</Button>}
@@ -159,7 +159,7 @@ function PaymentForm({ billId, onClose }: { billId: string; onClose: () => void 
           {vendor && !f.advance && <Field label="Bill reference" required hint={f.partyId && !bills.length ? 'No approved unpaid bill for this vendor.' : undefined}><Select value={f.billId ?? ''} placeholder="Select approved bill" options={bills.map((b) => ({ value: b.id, label: `${b.no} · ${b.invoiceNo} · due ${money(C.billDue(db, b))}` }))} onChange={(id) => setF({ ...f, billId: id, amount: id ? C.billDue(db, db.bills.find((b) => b.id === id)!) : 0 })} /></Field>}
           {f.advance && <Field label="Site" required><Select value={f.siteId} placeholder="Select site" options={db.sites.map((s) => ({ value: s.id, label: s.name }))} onChange={(siteId) => setF({ ...f, siteId })} /></Field>}
           <Field label="Payment date" required><Input type="date" max={today()} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
-          <Field label="Amount (₹)" required hint="Part payment is allowed."><NumberInput value={f.amount} onChange={(amount) => setF({ ...f, amount })} /></Field>
+          <Field label="Amount (₹)" required><NumberInput value={f.amount} onChange={(amount) => setF({ ...f, amount })} /></Field>
           <Field label="Payment mode" required><Select value={f.mode} options={withValue(listOf(db, 'payModes'), f.mode)} onChange={(mode) => setF({ ...f, mode })} /></Field>
           <Field label="Transaction reference" required={f.mode !== 'Cash'}><Input value={f.ref} onChange={(e) => setF({ ...f, ref: e.target.value })} placeholder="UTR / cheque number" /></Field>
           <Field label="Remarks" required={f.advance} className="sm:col-span-2"><Input value={f.remarks} onChange={(e) => setF({ ...f, remarks: e.target.value })} /></Field>

@@ -3,7 +3,6 @@ import { ClipboardList, Scale, PackageCheck, ReceiptText, ChevronRight } from 'l
 import { useDB } from '../../services/storage';
 import { ROLE_LABEL } from '../../app/permissions';
 import { Button, Field, Input, useFeedback } from '../../components/common/ui';
-import { DEMO_PASSWORD } from '../../data/seed';
 import { COMPANY } from '../../services/company';
 
 const DEMO = ['owner', 'partner', 'purchase', 'engineer', 'store', 'accounts', 'contractor'];
@@ -45,7 +44,7 @@ export function Login({ onLogin }: { onLogin: (id: string) => void }) {
             <Field label="Password"><Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required /></Field>
             <Button type="submit" className="w-full">Sign in</Button>
           </form>
-          <p className="mt-7 mb-2 text-xs font-semibold text-stone-500">DEMO ACCOUNTS — click a role to enter (password: {DEMO_PASSWORD})</p>
+          <p className="mt-7 mb-2 text-xs font-semibold text-stone-500">DEMO ACCOUNTS</p>
           <div className="grid gap-2 sm:grid-cols-2">
             {accounts.map((u) => (
               <button key={u.id} onClick={() => onLogin(u.id)} className="group flex items-center justify-between rounded-lg border border-stone-200 bg-white px-3 py-2 text-left hover:border-brand">

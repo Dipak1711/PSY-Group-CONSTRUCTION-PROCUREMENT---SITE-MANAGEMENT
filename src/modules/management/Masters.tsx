@@ -60,7 +60,7 @@ export function Masters({ kind }: { kind: MasterKind }) {
   };
   return (
     <>
-      <PageHeader title={cfg.title} hint={editable ? 'Click a row to edit. Set status to Inactive instead of deleting, so history stays intact.' : 'View only.'}>
+      <PageHeader title={cfg.title} hint={editable ? undefined : 'View only'}>
         {editable && <Button onClick={() => setEdit({ ...cfg.blank, status: 'Active' })}><Plus size={16} />Add {cfg.one}</Button>}
       </PageHeader>
       <Card flush>

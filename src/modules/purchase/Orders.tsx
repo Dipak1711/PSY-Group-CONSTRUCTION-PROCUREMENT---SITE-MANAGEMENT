@@ -16,7 +16,7 @@ export function Orders() {
   const rows = db.orders.filter((o) => siteIds.includes(o.siteId)).reverse();
   return (
     <>
-      <PageHeader title="Purchase Orders" hint="Created automatically from approved quotations." />
+      <PageHeader title="Purchase Orders" />
       <Card flush>
         <Table rows={rows} onRow={(o) => go(`/orders/${o.id}`)} columns={[
           { head: 'PO Number', cell: (o) => <b>{o.no}</b>, text: (o) => o.no },

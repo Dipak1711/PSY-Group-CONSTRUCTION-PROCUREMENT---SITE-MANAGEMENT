@@ -8,7 +8,6 @@ import { COMPANY } from '../../services/company';
 import { Button, Card, Details, PageHeader, Table, useFeedback } from '../../components/common/ui';
 
 export function Settings() {
-  const { db } = useApp();
   const { toast, confirm } = useFeedback();
   const input = useRef<HTMLInputElement>(null);
   const backup = () => {
@@ -31,7 +30,7 @@ export function Settings() {
       <PageHeader title="Settings" />
       <Card title="Company" className="mb-4"><Details items={[['Name', COMPANY.name], ['Business', 'Real Estate & Construction'], ['Location', COMPANY.address], ['Website', COMPANY.website]]} /></Card>
       <Card title="Data" className="mb-4">
-        <p className="mb-3 text-sm text-stone-500">This demo keeps all records and attachments in this browser. Export a backup to move it to another computer. Storage schema version {db.version}.</p>
+        <p className="mb-3 text-sm text-stone-500">Data is saved in this browser only. Export a backup to keep a copy.</p>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={backup}><Download size={15} />Export backup</Button>
           <Button variant="outline" onClick={() => input.current?.click()}><Upload size={15} />Import backup</Button>
@@ -47,7 +46,7 @@ export function ActivityLog() {
   const { db, userName } = useApp();
   return (
     <>
-      <PageHeader title="Activity History" hint="Who did what, and when." />
+      <PageHeader title="Activity History" />
       <Card flush>
         <Table size={15} rows={[...db.activity].reverse()} columns={[
           { head: 'Date & time', cell: (a) => dateTime(a.at) },

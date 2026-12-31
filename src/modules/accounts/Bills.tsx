@@ -24,7 +24,7 @@ export function Bills() {
   const rows = db.bills.filter((b) => siteIds.includes(b.siteId)).reverse();
   return (
     <>
-      <PageHeader title="Vendor Bills" hint="Enter the vendor's invoice; the internal bill is calculated from the PO and received quantity.">
+      <PageHeader title="Vendor Bills">
         {can(db, user, 'bill.create') && <Button onClick={() => setAdding(true)}><Plus size={16} />Enter Vendor Invoice</Button>}
       </PageHeader>
       <Card flush>
@@ -110,7 +110,7 @@ function InvoiceForm({ onClose }: { onClose: () => void }) {
         })}
         <div className="mt-3 grid gap-3 sm:grid-cols-3">
           <Field label="Transport / other charges (₹)"><NumberInput value={f.otherCharges} onChange={(otherCharges) => setF({ ...f, otherCharges })} /></Field>
-          <Field label="Invoice total (₹)" required hint="As printed on the invoice. Filled from the lines until you change it."><Input type="number" step="any" min={0} value={f.invoiceTotal === '' ? suggested || '' : f.invoiceTotal} onChange={(e) => setF({ ...f, invoiceTotal: e.target.value })} /></Field>
+          <Field label="Invoice total (₹)" required><Input type="number" step="any" min={0} value={f.invoiceTotal === '' ? suggested || '' : f.invoiceTotal} onChange={(e) => setF({ ...f, invoiceTotal: e.target.value })} /></Field>
           <Field label="Invoice photo / PDF"><input type="file" accept="image/*,application/pdf" className={inputCls} onChange={(e) => setFile(e.target.files?.[0])} /></Field>
         </div>
         {r && (
@@ -214,7 +214,7 @@ export function Reconciliation() {
   const rows = db.bills.filter((b) => siteIds.includes(b.siteId) && (tab === 'All' || (tab === 'Discrepancies') === (match(b) === 'Discrepancy'))).reverse();
   return (
     <>
-      <PageHeader title="Bill Reconciliation" hint="PO rate × received quantity compared with the vendor's invoice." />
+      <PageHeader title="Bill Reconciliation" />
       <Tabs tabs={['Discrepancies', 'Matched', 'All']} value={tab} onChange={setTab} />
       <Card flush>
         <Table rows={rows} onRow={(b) => go(`/bills/${b.id}`)} empty="No bills in this view." columns={[

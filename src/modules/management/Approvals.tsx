@@ -24,7 +24,7 @@ export function Approvals() {
   const decide = (ok: boolean) => { if (act((d) => decidePayment(d, user, payment!.id, ok, remarks), ok ? 'Advance approved.' : 'Advance rejected.')) { setOpen(undefined); setRemarks(''); } };
   return (
     <>
-      <PageHeader title="Approvals Center" hint="Everything waiting for your decision. Open an item to Approve, Reject or Return it." />
+      <PageHeader title="Approvals Center" />
       <Tabs tabs={['Pending', 'My decisions']} value={tab} onChange={setTab} />
       <Card flush>
         {tab === 'Pending' ? (

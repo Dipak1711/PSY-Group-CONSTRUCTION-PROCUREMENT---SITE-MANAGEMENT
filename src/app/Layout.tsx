@@ -73,7 +73,6 @@ export function Layout({ children, onLogout }: { children: ReactNode; onLogout: 
             );
           })}
         </nav>
-        <div className="border-t border-stone-100 p-3 text-center text-[11px] text-stone-400">{db.demo && 'Demo data · for presentation'}</div>
       </aside>
 
       <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-stone-200 bg-white/95 px-4 backdrop-blur sm:px-6">

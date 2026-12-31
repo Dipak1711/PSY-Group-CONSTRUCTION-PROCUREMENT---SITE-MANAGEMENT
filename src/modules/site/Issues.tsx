@@ -16,7 +16,7 @@ export function Issues() {
   const rows = db.issues.filter((i) => siteIds.includes(i.siteId) && (user.role !== 'contractor' || i.contractorId === user.contractorId)).reverse();
   return (
     <>
-      <PageHeader title={user.role === 'contractor' ? 'My Material Statement' : 'Material Issue'} hint="Material given to contractors. Stock reduces automatically.">
+      <PageHeader title={user.role === 'contractor' ? 'My Material Statement' : 'Material Issue'}>
         {can(db, user, 'issue.create') && <Button onClick={() => setOpen(true)}><Plus size={16} />Issue Material</Button>}
       </PageHeader>
       <Card flush>

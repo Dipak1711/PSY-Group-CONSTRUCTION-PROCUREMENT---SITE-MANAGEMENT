@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Eye, EyeOff, Lock, Pencil, RotateCcw, Save, ShieldCheck } from 'lucide-react';
+import { Eye, EyeOff, Pencil, RotateCcw, Save, ShieldCheck } from 'lucide-react';
 import { useApp } from '../../app/session';
 import { NAV } from '../../app/nav';
 import { canWrite, CONFIG_ROLES, levelOf, OWNER_PAGES, ROLE_LABEL, standardLevel } from '../../app/permissions';
@@ -28,7 +28,6 @@ export function AccessControl() {
       <div className="vx-head"><i><ShieldCheck size={22} /></i><h1>Access Control</h1></div>
       <section className="card">
         <div className="card-body">
-          <div className="note"><Lock size={14} /><span><b>Owner / Admin</b> always has full access and cannot be changed. Write is offered only where the role does that job.</span></div>
           <div className="role-tabs">{CONFIG_ROLES.map((r) => <button key={r} type="button" aria-pressed={r === role} className={r === role ? 'on' : ''} onClick={() => setRole(r)}>{ROLE_LABEL[r]}</button>)}</div>
           <div className="acc-sum">
             <span>{[...LEVELS].reverse().map(([v, label]) => <b key={v}>{PAGE_LIST.filter((p) => current[p] === v).length} {label}</b>)}</span>

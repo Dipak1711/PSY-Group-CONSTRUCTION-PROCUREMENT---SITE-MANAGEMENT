@@ -23,7 +23,7 @@ export function Ledger({ type }: { type: 'vendor' | 'contractor' }) {
   const credit = C.sum(rows, (r) => r.credit), debit = C.sum(rows, (r) => r.debit);
   return (
     <>
-      <PageHeader title={vendor ? 'Vendor Ledger' : own ? 'My Account Statement' : 'Contractor Ledger'} hint="Built automatically from approved bills, payments and material issues. Balance = Credit − Debit.">
+      <PageHeader title={vendor ? 'Vendor Ledger' : own ? 'My Account Statement' : 'Contractor Ledger'}>
         {!vendor && can(db, user, 'work.create') && <Button onClick={() => setAdding(true)}><Plus size={16} />Add work bill</Button>}
       </PageHeader>
       <div className="mb-4 grid grid-cols-3 gap-3">
