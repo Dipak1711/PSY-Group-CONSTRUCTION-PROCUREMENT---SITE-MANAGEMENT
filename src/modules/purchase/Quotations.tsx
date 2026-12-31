@@ -1,7 +1,7 @@
 import { DeleteButton } from '../../components/common/DeleteButton';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Award, Copy, ExternalLink, MessageCircle, Pencil, PencilLine, Plus, RotateCcw } from 'lucide-react';
+import { Award, Check, Copy, ExternalLink, MessageCircle, Pencil, PencilLine, Plus, RotateCcw } from 'lucide-react';
 import { useApp } from '../../app/session';
 import { can } from '../../app/permissions';
 import * as C from '../../services/calculations';
@@ -121,9 +121,20 @@ export function Comparison() {
   const collecting = ['Sourcing', 'Returned to Purchase'].includes(r.status);
   const deciding = r.status === 'Partner Approval' && can(db, user, 'selection.approve');
   const decided = ['Approved', 'PO Issued'].includes(r.status);
-  const awards = decided ? r.awards : deciding ? { ...cmp.recommended, ...picked } : cmp.recommended;
+  const choosing = deciding || (collecting && can(db, user, 'quote.manage'));
+  const rateOf = (vendorId: string, itemId: string) => cmp.quotes.find((q) => q.vendorId === vendorId && q.status === 'Submitted')?.lines.find((l) => l.itemId === itemId)?.rate;
+  // Saved or clicked choices count only while that vendor still has a rate for the material.
+  const valid = (a: Record<string, string>) => Object.fromEntries(Object.entries(a).filter(([item, v]) => rateOf(v, item)));
+  const awards = decided ? r.awards : { ...cmp.recommended, ...valid(r.awards), ...(choosing ? valid(picked) : {}) };
+  const wholeOrder = (vendorId: string) => setPicked(Object.fromEntries(r.items.map((i) => [i.id, vendorId])));
+  const selected = (vendorId: string) => r.items.length > 0 && r.items.every((i) => awards[i.id] === vendorId);
   const value = C.awardTotals(db, r, awards);
-  const complete = cmp.vendors.filter((v) => v.complete);
+  // Columns run from lowest to highest total; partial quotes follow, vendors still awaited come last.
+  const rank = (v: (typeof cmp.vendors)[number]) => (v.complete ? 0 : v.quote.status === 'Submitted' && v.count ? 1 : 2);
+  const vendors = [...cmp.vendors].sort((a, b) => rank(a) - rank(b) || a.total - b.total);
+  const complete = vendors.filter((v) => v.complete);
+  /** The rate this vendor gave for the material before this request. */
+  const earlierRate = (vendorId: string, materialId: string) => [...db.rates].reverse().find((x) => x.vendorId === vendorId && x.materialId === materialId && !x.source.endsWith(r.no))?.rate;
   const highest = Math.max(0, ...complete.map((v) => v.total));
   const orders = db.orders.filter((o) => o.requestId === r.id);
   const itemLabel = (itemId: string) => materialName(r.items.find((i) => i.id === itemId)!.materialId);
@@ -132,22 +143,31 @@ export function Comparison() {
     if (decision === 'approve' && !(await confirm('Approve this purchase?', `Estimated value ${money(value.total)} across ${value.perVendor.length} vendor(s).`, 'Approve'))) return;
     act((d) => P.decideSelection(d, user, r.id, decision, awards, remarks), decision === 'approve' ? 'Purchase approved.' : 'Decision recorded.');
   };
+  /** A vendor's cells behave as one button: clicking any of them selects that vendor for the whole order. */
+  const column = (v: (typeof cmp.vendors)[number], className: string, highlight = '') => {
+    const id = v.quote.vendorId, pick = choosing && v.complete;
+    return {
+      className: `${className} ${highlight} ${pick ? 'cursor-pointer' : ''}`,
+      ...(pick && { onClick: () => wholeOrder(id) }),
+    };
+  };
+  const pinned = 'sticky left-0 z-10 w-48 min-w-40 px-4 shadow-[1px_0_0_#e7e5e4]';
   const sumRow = (label: string, f: (v: (typeof cmp.vendors)[number]) => string, strong = false) => (
     <tr className={`border-t border-stone-100 ${strong ? 'bg-stone-50 text-base font-bold' : ''}`}>
-      <td className="px-4 py-2 text-stone-500" colSpan={2}>{label}</td>
-      {cmp.vendors.map((v) => <td key={v.quote.id} className={`px-4 py-2 text-right tabular-nums ${strong && v === cmp.vendors.find((x) => x.quote.id === cmp.lowest?.quote.id) ? 'bg-emerald-100 text-emerald-800' : ''}`}>{v.quote.status === 'Submitted' && v.count ? f(v) : '—'}</td>)}
+      <td className={`${pinned} py-2 text-stone-500 ${strong ? 'bg-stone-50' : 'bg-white'}`}>{label}</td>
+      {vendors.map((v) => <td key={v.quote.id} {...column(v, 'px-4 py-2 text-right tabular-nums', strong && v.quote.id === cmp.lowest?.quote.id ? 'bg-emerald-100 text-emerald-800' : '')}>{v.quote.status === 'Submitted' && v.count ? f(v) : '—'}</td>)}
     </tr>
   );
 
   return (
     <>
       <PageHeader title={`Rate Comparison · ${r.no}`} hint={`${siteName(r.siteId)} · required by ${date(r.requiredDate)}`} back="/comparison">
-        {collecting && can(db, user, 'quote.manage') && <><Button variant="outline" onClick={() => go(`/quotations?request=${r.id}`)}>Manage quotations</Button><Button onClick={() => act((d) => P.sendToPartner(d, user, r.id, remarks), 'Sent to Partner for approval.')}>Send to Partner for Approval</Button></>}
+        {collecting && can(db, user, 'quote.manage') && <><Button variant="outline" onClick={() => go(`/quotations?request=${r.id}`)}>Manage quotations</Button><Button onClick={() => act((d) => P.sendToPartner(d, user, r.id, remarks, awards), 'Sent to Partner for approval.')}>Send to Partner for Approval</Button></>}
         {r.status === 'Approved' && can(db, user, 'po.create') && <Button variant="success" onClick={() => { const res = act((d) => P.generatePOs(d, user, r.id), 'Purchase Order generated.'); if (res) go(res.value.length === 1 ? `/orders/${res.value[0]}` : '/orders'); }}>Generate Purchase Order</Button>}
         <span className="self-center"><Badge>{r.status}</Badge></span>
       </PageHeader>
-      {collecting && <NextStep tone={r.status === 'Returned to Purchase' ? 'red' : 'gold'}>{r.status === 'Returned to Purchase' ? <>Partner returned this: <b>{r.history[r.history.length - 1].remarks}</b></> : <>Once rates are in, send the comparison to the <b>Partner</b>. No order is placed automatically.</>}</NextStep>}
-      {r.status === 'Partner Approval' && <NextStep>{deciding ? <>Review the recommendation, change the vendor per material if needed, then <b>Approve</b>.</> : 'Waiting for Partner approval.'}</NextStep>}
+      {collecting && <NextStep tone={r.status === 'Returned to Purchase' ? 'red' : 'gold'}>{r.status === 'Returned to Purchase' ? <>Partner returned this: <b>{r.history[r.history.length - 1].remarks}</b></> : <>Once rates are in, <b>click a vendor's column</b> to select it and send it to the <b>Partner</b>. No order is placed automatically.</>}</NextStep>}
+      {r.status === 'Partner Approval' && <NextStep>{deciding ? <>Check the selected vendor, change it in the table if needed, then <b>Approve</b>.</> : 'Waiting for Partner approval.'}</NextStep>}
       {r.status === 'Approved' && <NextStep tone="green">Approved. {can(db, user, 'po.create') ? <>Click <b>Generate Purchase Order</b>.</> : 'The Purchase Manager will generate the PO.'}</NextStep>}
       {orders.length > 0 && <NextStep tone="green">Purchase Order(s): {orders.map((o) => <Link key={o.id} to={`/orders/${o.id}`} className="mr-3 font-bold underline">{o.no}</Link>)}</NextStep>}
 
@@ -162,7 +182,7 @@ export function Comparison() {
           {Object.keys(cmp.best).length > 0 && <p className="mt-2 border-t border-stone-100 pt-1.5 text-xs text-stone-500">Buying each item at its best rate: <b>{money(cmp.split.total)}</b> (includes each vendor's transport)</p>}
         </Card>
         <Card>
-          <p className="text-xs font-semibold text-gold">{decided ? 'APPROVED SELECTION' : deciding ? 'YOUR SELECTION' : 'RECOMMENDED'}</p>
+          <p className="text-xs font-semibold text-gold">{decided ? 'APPROVED SELECTION' : r.status === 'Partner Approval' && !deciding ? 'SENT FOR APPROVAL' : choosing ? 'SELECTED VENDOR' : 'RECOMMENDED'}</p>
           {value.perVendor.map((v) => <p key={v.vendorId} className="mt-1 flex justify-between gap-2 text-sm"><span>{vendorName(v.vendorId)} ({v.count} item)</span><b>{money(v.total)}</b></p>)}
           <p className="mt-2 border-t border-stone-100 pt-1.5 text-sm">Estimated purchase: <b className="text-lg">{money(value.total)}</b></p>
           {cmp.lowest && cmp.split.count === r.items.length && cmp.split.total < cmp.lowest.total && <p className="text-xs text-amber-700">Splitting the order by best rate would save {money(cmp.lowest.total - cmp.split.total)} more.</p>}
@@ -170,29 +190,45 @@ export function Comparison() {
       </div>
 
       <Card title="Vendor comparison" flush className="mb-4">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] text-sm">
+        <div className="compare-scroll overflow-x-auto">
+          <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-stone-200 bg-stone-50 text-left text-xs text-stone-500">
-                <th className="px-4 py-2.5">Material / Qty</th><th className="px-4 py-2.5 text-right">Previous rate</th>
-                {cmp.vendors.map((v) => <th key={v.quote.id} className="px-4 py-2.5 text-right"><span className="block text-sm text-ink">{vendorName(v.quote.vendorId)}</span>{v.quote.status === 'Invited' ? <Badge>Awaiting</Badge> : !v.complete ? <Badge>Partial quote</Badge> : v.quote.id === cmp.lowest?.quote.id ? <Badge>Lowest · Submitted</Badge> : <span className="font-normal">delivery {v.quote.deliveryDays || '—'} days</span>}</th>)}
+                <th className={`${pinned} bg-stone-50 py-2.5`}>Material / Qty</th>
+                {vendors.map((v) => <th key={v.quote.id} {...column(v, 'min-w-48 px-4 py-2.5 text-right')}><span className="block text-sm text-ink">{vendorName(v.quote.vendorId)}</span>{v.quote.status === 'Invited' ? <Badge>Awaiting</Badge> : !v.complete ? <Badge>Partial quote</Badge> : v.quote.id === cmp.lowest?.quote.id ? <Badge>Lowest · Submitted</Badge> : <span className="font-normal">delivery {v.quote.deliveryDays || '—'} days</span>}
+                  {choosing && v.complete && <span className="mt-1.5 block"><Button small variant={selected(v.quote.vendorId) ? 'success' : 'outline'} aria-pressed={selected(v.quote.vendorId)} onClick={() => wholeOrder(v.quote.vendorId)}>{selected(v.quote.vendorId) ? <><Check size={13} />Selected</> : 'Select'}</Button></span>}
+                </th>)}
               </tr>
             </thead>
             <tbody>
               {r.items.map((item) => (
-                <tr key={item.id} className="border-b border-stone-100">
-                  <td className="px-4 py-3"><b>{materialName(item.materialId)}</b><span className="block text-xs text-stone-400">{num(item.qty)} {unit(item.materialId)}</span></td>
-                  <td className="px-4 py-3 text-right text-stone-500">{(() => { const p = C.previousRate(db, item.materialId, r.id); return p ? money(p) : '—'; })()}</td>
-                  {cmp.vendors.map((v) => {
-                    const line = v.quote.lines.find((l) => l.itemId === item.id);
-                    const rate = v.quote.status === 'Submitted' ? line?.rate : 0;
-                    return (
-                      <td key={v.quote.id} className={`px-4 py-3 text-right tabular-nums ${cmp.best[item.id]?.rate === rate && rate ? 'bg-emerald-50 font-bold text-emerald-800' : ''}`}>
-                        {rate ? <>{money(rate)}<span className="block text-[11px] font-normal text-stone-400">GST {line!.gst}%{line!.fixed && ' · fixed'}</span></> : <span className="text-xs text-stone-400">{!line ? 'Not asked' : v.quote.status === 'Invited' ? 'Awaiting' : 'Not quoted'}</span>}
-                      </td>
-                    );
-                  })}
-                </tr>
+                <Fragment key={item.id}>
+                  <tr>
+                    <td className={`${pinned} bg-white py-3`}><b>{materialName(item.materialId)}</b><span className="block text-xs text-stone-400">{num(item.qty)} {unit(item.materialId)}</span></td>
+                    {vendors.map((v) => {
+                      const line = v.quote.lines.find((l) => l.itemId === item.id);
+                      const rate = v.quote.status === 'Submitted' ? line?.rate : 0;
+                      return (
+                        <td key={v.quote.id} {...column(v, 'px-4 py-3 text-right tabular-nums', cmp.best[item.id]?.rate === rate && rate ? 'bg-emerald-50 font-bold text-emerald-800' : '')}>
+                          {rate ? <>{choosing && r.items.length > 1 ? <label className="inline-flex cursor-pointer items-center gap-1.5" onClick={(e) => e.stopPropagation()}><input type="radio" className="accent-[#602127]" name={`vendor-${item.id}`} aria-label={`Buy ${materialName(item.materialId)} from ${vendorName(v.quote.vendorId)}`} checked={awards[item.id] === v.quote.vendorId} onChange={() => setPicked({ ...awards, [item.id]: v.quote.vendorId })} />{money(rate)}</label> : money(rate)}<span className="block text-[11px] font-normal text-stone-400">GST {line!.gst}%{line!.fixed && ' · fixed'}</span></> : <span className="text-xs text-stone-400">{!line ? 'Not asked' : v.quote.status === 'Invited' ? 'Awaiting' : 'Not quoted'}</span>}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                  <tr className="border-b border-stone-100 text-xs text-stone-500">
+                    <td className={`${pinned} bg-white pb-2`}>Previous rate</td>
+                    {vendors.map((v) => {
+                      const before = earlierRate(v.quote.vendorId, item.materialId);
+                      const now = v.quote.status === 'Submitted' ? v.quote.lines.find((l) => l.itemId === item.id)?.rate : 0;
+                      return (
+                        <td key={v.quote.id} {...column(v, 'px-4 pb-2 text-right tabular-nums')}>
+                          {before ? money(before) : '—'}
+                          {!!before && !!now && now !== before && <span className={`ml-1.5 font-semibold ${now > before ? 'text-red-600' : 'text-emerald-700'}`}>{now > before ? '▲' : '▼'} {money(Math.abs(now - before))}</span>}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                </Fragment>
               ))}
               {sumRow('Subtotal', (v) => money(v.subtotal))}
               {sumRow('Discount', (v) => (v.discount ? '− ' + money(v.discount) : '—'))}
@@ -208,18 +244,9 @@ export function Comparison() {
       {(deciding || (collecting && can(db, user, 'quote.manage'))) && (
         <Card title={deciding ? 'Partner decision' : 'Note for Partner (optional)'} className="mb-4">
           {deciding && (
-            <div className="mb-3 space-y-2">
-              <div className="flex flex-wrap gap-2 text-xs">
-                <span className="self-center text-stone-500">Whole order to:</span>
-                {cmp.vendors.filter((v) => v.complete).map((v) => <Button key={v.quote.id} small variant="outline" onClick={() => setPicked(Object.fromEntries(r.items.map((i) => [i.id, v.quote.vendorId])))}>{vendorName(v.quote.vendorId)}</Button>)}
-                <Button small variant="outline" onClick={() => setPicked(cmp.splitAwards)}>Best rate per item</Button>
-              </div>
-              {r.items.map((item) => (
-                <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                  <span>{materialName(item.materialId)}</span>
-                  <Select className="!w-72" aria-label={`Vendor for ${materialName(item.materialId)}`} value={awards[item.id] ?? ''} onChange={(v) => setPicked({ ...awards, [item.id]: v })} options={cmp.quotes.filter((q) => q.status === 'Submitted' && q.lines.some((l) => l.itemId === item.id && l.rate > 0)).map((q) => ({ value: q.vendorId, label: `${vendorName(q.vendorId)} — ${money(q.lines.find((l) => l.itemId === item.id)!.rate)}` }))} />
-                </div>
-              ))}
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+              <span>Buying from: {r.items.map((item) => `${materialName(item.materialId)} → ${awards[item.id] ? vendorName(awards[item.id]) : 'not selected'}`).join(' · ')}</span>
+              {r.items.length > 1 && <Button small variant="outline" onClick={() => setPicked(cmp.splitAwards)}>Best rate per item</Button>}
             </div>
           )}
           <textarea className={inputCls} rows={2} aria-label="Remarks" placeholder="Approval remarks (required to reject or return)" value={remarks} onChange={(e) => setRemarks(e.target.value)} />

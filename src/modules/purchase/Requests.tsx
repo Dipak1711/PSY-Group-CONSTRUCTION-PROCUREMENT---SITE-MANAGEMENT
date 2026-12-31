@@ -10,6 +10,7 @@ import { addDays, today } from '../../services/clock';
 import { date, money, num } from '../../services/format';
 import { Badge, Button, Card, Combo, Details, Empty, Field, Input, Modal, NextStep, NumberInput, PageHeader, Select, Table, Tabs, inputCls, useAction, useFeedback } from '../../components/common/ui';
 import { History } from '../../components/common/History';
+import { RequestProgress } from './RequestProgress';
 
 export function Requests() {
   const { db, user, siteIds, siteName, materialName, userName } = useApp();
@@ -123,8 +124,9 @@ export function RequestDetail() {
       </PageHeader>
       {reviewer && <NextStep>Check the materials below, then <b>Approve for Quotation</b> and choose vendors.</NextStep>}
       {r.status === 'Returned' && <NextStep tone="red">Returned for clarification: <b>{r.history[r.history.length - 1].remarks}</b>. Edit and resubmit.</NextStep>}
+      <RequestProgress request={r} />
       <Card className="mb-4">
-        <Details items={[['Site', siteName(r.siteId)], ['Required by', date(r.requiredDate)], ['Priority', <Badge>{r.priority}</Badge>], ['Status', <Badge>{r.status}</Badge>], ['Remarks', r.remarks]]} />
+        <Details items={[['Site', siteName(r.siteId)], ['Required by', date(r.requiredDate)], ['Priority', <Badge>{r.priority}</Badge>], ['Remarks', r.remarks]]} />
       </Card>
       <Card title="Materials" flush className="mb-4">
         <Table search={false} rows={r.items} columns={[

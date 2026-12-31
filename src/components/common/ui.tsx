@@ -76,9 +76,9 @@ export const PageHeader = ({ title, hint, children, back }: { title: string; hin
   const Icon = NAV.flatMap(([, items]) => items).filter(([to]) => to !== '/').find(([to]) => pathname === to || pathname.startsWith(`${to}/`))?.[2] ?? LayoutDashboard;
   return (
     <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-3">
+      {back && <Link to={back} className="-mb-1 flex w-full items-center text-xs font-medium text-gold hover:underline"><ChevronLeft size={14} />Back</Link>}
       <i className="grid h-11 w-11 flex-none place-items-center rounded-xl bg-brand/10 text-brand"><Icon size={21} /></i>
       <div className="min-w-0 flex-1 basis-64">
-        {back && <Link to={back} className="inline-flex items-center text-xs font-medium text-gold hover:underline"><ChevronLeft size={14} />Back</Link>}
         <h1 className="text-xl font-bold tracking-tight text-ink">{title}</h1>
         {hint && <p className="text-sm text-stone-500">{hint}</p>}
       </div>

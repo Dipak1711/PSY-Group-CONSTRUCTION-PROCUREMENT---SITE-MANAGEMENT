@@ -187,15 +187,20 @@ export function allowRevision(db: DB, user: User, quoteId: string) {
   find(db.quotations, quoteId, 'Quotation').allowRevision = true;
 }
 
-export function sendToPartner(db: DB, user: User, requestId: string, remarks = '') {
+export function sendToPartner(db: DB, user: User, requestId: string, remarks = '', awards: Record<string, string> = {}) {
   allow(db, user, 'quote.manage');
   const r = find(db.requests, requestId, 'Request');
   if (!['Sourcing', 'Returned to Purchase'].includes(r.status)) fail('This request is not in the quotation stage.');
   const quotes = db.quotations.filter((q) => q.requestId === r.id && q.status === 'Submitted');
   const missing = r.items.find((i: RequestItem) => !quotes.some((q) => q.lines.some((l) => l.itemId === i.id && l.rate > 0)));
   if (missing) fail(`No rate received yet for ${find(db.materials, missing.materialId).name}.`);
+  // The Purchase Manager's proposed vendor per material; the Partner can change it before approving.
+  for (const [itemId, vendorId] of Object.entries(awards))
+    if (!quotes.some((q) => q.vendorId === vendorId && q.lines.some((l) => l.itemId === itemId && l.rate > 0))) fail('The selected vendor has not quoted this material.');
+  r.awards = { ...awards };
+  const chosen = [...new Set(Object.values(awards))].map((v) => find(db.vendors, v, 'Vendor').name).join(', ');
   r.status = 'Partner Approval';
-  r.history.push(event(user, 'Sent for Partner approval', remarks));
+  r.history.push(event(user, 'Sent for Partner approval', [chosen && `Selected: ${chosen}.`, remarks].filter(Boolean).join(' ')));
   log(db, user, 'Sent for approval', r.no, 'Comparison sent to Partner');
   notify(db, ['partner'], `Purchase approval pending for ${r.no}`, `/comparison/${r.id}`);
 }
