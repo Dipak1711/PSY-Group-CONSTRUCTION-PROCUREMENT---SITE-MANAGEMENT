@@ -1,0 +1,53 @@
+/* Access Control and Drop-down Lists, laid out as in the Vardhman ERP, in PSY colours. */
+.vx { --primary: var(--color-brand); --soft: #f6eeef; --line: #e7e5e4; --tint: #f3f1ee; }
+
+.vx-head { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
+.vx-head i { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--soft); color: var(--primary); }
+.vx-head h1 { font-size: 20px; font-weight: 700; color: var(--color-ink); }
+
+.vx .card { background: #fff; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 1px 2px rgb(0 0 0 / .05); }
+.vx .card-head { padding: 12px 16px; background: var(--soft); border-bottom: 1px solid var(--line); border-radius: 10px 10px 0 0; font-weight: 600; color: var(--primary); }
+.vx .card-body { padding: 16px; }
+
+.vx .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 7px 14px; border: 1px solid #d6d3d1; border-radius: 8px; background: #fff; font-size: 14px; font-weight: 500; white-space: nowrap; }
+.vx .btn:hover:not(:disabled) { background: #f5f5f4; }
+.vx .btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+.vx .btn.ghost { border-color: transparent; background: none; color: #6b6663; }
+.vx .btn.ghost:hover:not(:disabled) { background: #eeecea; color: var(--color-ink); }
+.vx .btn.sm { min-height: 28px; padding: 3px 10px; font-size: 12.5px; }
+.vx .btn.move { background: var(--soft); color: var(--primary); }
+.vx .btn.remove { background: #fdeaea; color: #c62828; }
+.vx .btn:disabled { opacity: .5; cursor: default; }
+
+/* Access control */
+.vx .note { display: flex; align-items: center; gap: 8px; padding: 9px 13px; margin-bottom: 14px; border: 1px solid #ead8da; border-radius: 8px; background: var(--soft); font-size: 14px; }
+.vx .role-tabs { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--tint); }
+.vx .role-tabs button { padding: 8px 18px; border: 1px solid transparent; border-radius: 7px; font-size: 13px; font-weight: 600; color: #44403c; }
+.vx .role-tabs button.on { background: #fff; border-color: var(--primary); color: var(--primary); }
+.vx .acc-sum, .vx .acc-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.vx .acc-sum { margin: 12px 0; font-size: 14px; }
+.vx .acc-sum b { margin-right: 14px; }
+.vx .acc-head { margin: 14px 0 8px; }
+.vx .acc-head h3 { font-size: 14.5px; font-weight: 600; }
+.vx .acc-sec { margin-bottom: 12px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.vx .acc-sec h4 { padding: 8px 14px; background: var(--tint); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #57534e; }
+.vx .acc-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 14px; border-top: 1px solid var(--line); font-size: 14px; font-weight: 600; }
+.vx .seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 9px; background: var(--tint); }
+.vx .seg button { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 7px; font-size: 13px; font-weight: 600; color: #44403c; }
+.vx .seg button.on { background: var(--primary); color: #fff; }
+.vx .sticky-actions { position: sticky; bottom: 0; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding: 12px 0; background: linear-gradient(transparent, #fff 30%); font-size: 14px; }
+
+/* Drop-down lists */
+.vx.lists { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 16px; align-items: start; }
+.vx.lists nav { display: flex; flex-direction: column; gap: 2px; padding: 8px; background: #fff; border: 1px solid var(--line); border-radius: 10px; }
+.vx.lists nav button { padding: 9px 12px; border-radius: 7px; text-align: left; font-size: 14px; font-weight: 600; }
+.vx.lists nav button:hover { background: var(--soft); }
+.vx.lists nav button.on { background: var(--primary); color: #fff; }
+.vx .opt-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.vx .opt-row > span { display: grid; flex: none; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--soft); color: var(--primary); font-size: 12px; font-weight: 700; }
+.vx .opt-row input, .vx .opt-add input { flex: 1; min-width: 0; max-width: 340px; min-height: 36px; padding: 7px 10px; border: 1px solid #d6d3d1; border-radius: 8px; font-size: 14px; }
+.vx .opt-row input:focus, .vx .opt-add input:focus { border-color: var(--primary); }
+.vx .opt-add { display: flex; gap: 8px; margin-bottom: 16px; }
+.vx .opt-add .btn { border-color: var(--primary); color: var(--primary); }
+.vx .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 820px) { .vx.lists { grid-template-columns: 1fr; } }
