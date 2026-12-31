@@ -1,26 +1,20 @@
 import { Link } from 'react-router-dom';
 import { AlertTriangle, Boxes, Building2, ClipboardList, FileText, HardHat, MessageSquareQuote, PackageCheck, Receipt, Scale, Truck, Wallet, CheckSquare, PackageMinus } from 'lucide-react';
 import { useApp } from '../../app/session';
-import { canOpen, ROLE_LABEL } from '../../app/permissions';
+import { ROLE_LABEL } from '../../app/permissions';
 import * as C from '../../services/calculations';
 import { pendingApprovals } from '../../services/tasks';
 import { date, dateTime, money, num } from '../../services/format';
 import { addDays, today } from '../../services/clock';
-import { Badge, Card, Empty, NextStep, PageHeader, Stat, Table } from '../../components/common/ui';
+import { Badge, Card, Empty, PageHeader, Stat, Table } from '../../components/common/ui';
 
 export function Dashboard() {
   const app = useApp();
-  const { db, user } = app;
+  const { user } = app;
   const View = { owner: Owner, partner: Partner, purchase: Purchase, engineer: Site, storekeeper: Site, accountant: Accounts, contractor: ContractorView }[user.role];
-  const tasks = pendingApprovals(app.db, user);
   return (
     <>
       <PageHeader title={`Welcome, ${user.name.split(' ')[0]}`} hint={`${ROLE_LABEL[user.role]} dashboard · ${date(today())}`} />
-      {tasks.length > 0 && canOpen(db, user, '/approvals') && (
-        <NextStep action={<Link to="/approvals" className="rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-white">Open approvals</Link>}>
-          <b>{tasks.length} item(s) need your action.</b> Latest: {tasks[0].type} – {tasks[0].no}
-        </NextStep>
-      )}
       <View />
     </>
   );

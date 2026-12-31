@@ -1,7 +1,7 @@
 import { DeleteButton } from '../../components/common/DeleteButton';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Download, Plus } from 'lucide-react';
+import { Check, Download, History as HistoryIcon, Plus, X } from 'lucide-react';
 import { useApp } from '../../app/session';
 import { can, canOpen } from '../../app/permissions';
 import * as C from '../../services/calculations';
@@ -12,7 +12,7 @@ import { removeFile } from '../../services/storage';
 import { today } from '../../services/clock';
 import { date, money, num } from '../../services/format';
 import type { Bill } from '../../types';
-import { Attachment, Badge, Button, Card, Details, Empty, Field, Input, Modal, NextStep, NumberInput, PageHeader, Select, Table, Tabs, inputCls, useAction, useFeedback } from '../../components/common/ui';
+import { Attachment, Badge, Button, Card, Empty, Field, Input, Modal, NextStep, NumberInput, PageHeader, Select, Table, Tabs, inputCls, useAction, useFeedback } from '../../components/common/ui';
 import { History } from '../../components/common/History';
 
 const match = (b: Bill) => (C.reconcile(b).issues.length ? 'Discrepancy' : 'Matched');
@@ -125,11 +125,12 @@ function InvoiceForm({ onClose }: { onClose: () => void }) {
 }
 
 export function BillDetail() {
-  const { db, user, siteIds, vendorName, siteName, materialName, unit, order } = useApp();
+  const { db, user, siteIds, vendorName, siteName, materialName, unit, order, userName } = useApp();
   const go = useNavigate();
   const { id } = useParams();
   const act = useAction();
   const [remarks, setRemarks] = useState('');
+  const [log, setLog] = useState(false);
   const b = db.bills.find((x) => x.id === id);
   if (!b || !siteIds.includes(b.siteId)) return <Empty text="Bill not found." />;
   const r = C.reconcile(b), po = order(b.poId)!;
@@ -152,58 +153,78 @@ export function BillDetail() {
     Clarified: 'Accounts to review the clarification.', 'Partner Approval': 'Waiting for Partner approval.', 'Owner Approval': 'Waiting for Owner final approval.',
     Approved: due ? `Approved. ${money(due)} is eligible for payment.` : 'Approved and fully paid.', Rejected: 'Rejected. This invoice will not be paid.',
   };
-  const cmpRow = (label: string, po: string, inv: string, bad: boolean) => (
-    <tr className="border-b border-stone-100"><td className="px-4 py-2.5 text-stone-500">{label}</td><td className="px-4 text-right">{po}</td><td className={`px-4 text-right ${bad ? 'bg-red-50 font-bold text-red-700' : ''}`}>{inv}</td></tr>
+  const note = [...b.history].reverse().find((h) => h.remarks);
+  const paid = C.paidOnBill(db, b.id);
+  const cmpRow = (label: string, ours: string, inv: string, bad: boolean, strong = false) => (
+    <tr className={`border-b border-stone-100 ${strong ? 'bg-stone-50 text-base font-bold' : ''}`}>
+      <td className={`px-6 py-1.5 ${strong ? 'text-ink' : 'text-stone-500'}`}>{label}</td>
+      <td className="px-4 text-right tabular-nums">{ours}</td>
+      <td className={`px-4 text-right tabular-nums ${bad ? 'bg-red-50 font-bold text-red-700' : ''}`}>{inv}</td>
+      <td className="w-24 px-6 text-center">{bad ? <X size={16} className="inline text-red-600" aria-label="Does not match" /> : <Check size={16} className="inline text-emerald-600" aria-label="Matches" />}</td>
+    </tr>
   );
   return (
-    <>
-      <PageHeader title={b.no} hint={`Invoice ${b.invoiceNo} from ${vendorName(b.vendorId)}`} back="/bills">
+    // Fills the window below the top bar and breadcrumb.
+    <div className="flex min-h-[calc(100dvh-141px)] flex-col">
+      <PageHeader title={b.no} hint={`Invoice ${b.invoiceNo} · ${vendorName(b.vendorId)}`} back="/bills">
         <DeleteButton kind="bills" id={b.id} name={b.no} fileId={b.fileId} label="Delete" onDone={() => go('/bills')} />
+        <Button variant="outline" onClick={() => setLog(true)}><HistoryIcon size={15} />History</Button>
         <Button variant="outline" onClick={() => download(billPdf(db, b), b.no)}><Download size={15} />Internal Bill PDF</Button>
         {due > 0 && can(db, user, 'payment.create') && canOpen(db, user, '/payments') && <Link to={`/payments?bill=${b.id}`}><Button variant="success">Record payment</Button></Link>}
+        <span className="self-center"><Badge>{s}</Badge></span>
       </PageHeader>
-      <NextStep tone={s === 'Approved' ? 'green' : r.issues.length ? 'red' : 'gold'}>
-        <b>{WAIT[s]}</b>
-        {r.issues.length > 0 && <ul className="mt-1 list-disc pl-5">{r.issues.map((x) => <li key={x}>{x}</li>)}</ul>}
-      </NextStep>
-      <Card className="mb-4">
-        <Details items={[['Status', <Badge>{s}</Badge>], ['Purchase Order', canOpen(db, user, '/orders') ? <Link className="text-brand" to={`/orders/${po.id}`}>{po.no}</Link> : po.no], ['Site', siteName(b.siteId)], ['Invoice date', date(b.invoiceDate)],
-          ['Difference before GST', <span className={r.basicDiff ? 'font-bold text-red-700' : ''}>{money(r.basicDiff)}</span>], ['Difference with GST & charges', <span className={r.issues.length ? 'text-red-700' : ''}>{money(r.totalDiff)}</span>], ['Paid so far', money(C.paidOnBill(db, b.id))], ['Balance due', money(due)], ['Vendor invoice file', <Attachment id={b.fileId} name={b.fileName} />]]} />
-      </Card>
-      {b.lines.map((l) => (
-        <Card key={l.poLineId} title={`${materialName(l.materialId)} — received on GRN: ${num(l.receivedQty)} ${unit(l.materialId)}`} flush className="mb-4">
-          <table className="w-full text-sm">
-            <thead><tr className="border-b border-stone-200 bg-stone-50 text-xs text-stone-500"><th className="px-4 py-2 text-left">Particular</th><th className="px-4 text-right">PO / Company</th><th className="px-4 text-right">Vendor Invoice</th></tr></thead>
+
+      <div className="mb-3 flex flex-wrap items-center gap-x-8 gap-y-2 rounded-xl bg-gradient-to-br from-brand to-brand-dark px-5 py-3 text-white">
+        <div className="mr-auto min-w-0">
+          <p className="text-[11px] font-semibold tracking-widest text-white/60 uppercase">{b.exception ? 'Payable (exception)' : 'Payable amount'}</p>
+          <p className="flex flex-wrap items-baseline gap-x-3 text-sm"><span className="text-2xl font-bold tabular-nums">{money(C.payable(b))}</span>{WAIT[s]}</p>
+        </div>
+        {([['Vendor invoice', money(b.invoiceTotal)], ['Difference', money(r.totalDiff)], ['Paid', money(paid)], ['Balance due', money(due)]] as const).map(([label, text]) => (
+          <div key={label} className="border-l border-white/15 pl-4">
+            <p className="text-[11px] font-semibold tracking-widest text-white/60 uppercase">{label}</p>
+            <p className="text-base font-bold tabular-nums">{text}</p>
+          </div>
+        ))}
+      </div>
+
+      <section className="flex min-w-0 flex-1 flex-col rounded-xl border border-stone-200 bg-white">
+        <div className="flex flex-wrap gap-x-10 gap-y-2 border-b border-stone-200 px-6 py-2.5 text-sm">
+          {([['Purchase Order', canOpen(db, user, '/orders') ? <Link className="text-brand" to={`/orders/${po.id}`}>{po.no}</Link> : po.no], ['Site', siteName(b.siteId)], ['Invoice date', date(b.invoiceDate)], ['Invoice file', <Attachment id={b.fileId} name={b.fileName} />]] as const).map(([label, value]) => (
+            <div key={label}><p className="text-xs text-stone-400">{label}</p><div className="font-semibold text-ink">{value}</div></div>
+          ))}
+        </div>
+        {r.issues.length > 0 && <ul className="border-b border-red-100 bg-red-50 px-6 py-2 text-sm text-red-800">{r.issues.map((x) => <li key={x}>{x}</li>)}</ul>}
+        {note && <p className="border-b border-amber-100 bg-amber-50 px-6 py-2 text-sm text-amber-900"><b>{userName(note.userId)}:</b> {note.remarks}</p>}
+        <div className="flex flex-1 flex-col overflow-x-auto">
+          <table className="w-full min-w-[560px] flex-1 text-sm">
+            <thead><tr className="border-b border-stone-200 text-xs text-stone-500"><th className="px-6 py-2 text-left">Particular</th><th className="px-4 text-right">PO / Company</th><th className="px-4 text-right">Vendor invoice</th><th className="px-6 text-center">Match</th></tr></thead>
             <tbody>
-              {cmpRow('Rate', money(l.poRate), money(l.invRate), l.invRate !== l.poRate)}
-              {cmpRow('Quantity', num(l.qty), num(l.invQty), l.invQty !== l.qty)}
-              {cmpRow('Value (before GST)', money(l.qty * l.poRate), money(l.invQty * l.invRate), l.qty * l.poRate !== l.invQty * l.invRate)}
-              {cmpRow('GST %', `${l.poGst}%`, `${l.invGst}%`, l.poGst !== l.invGst)}
+              {b.lines.map((l) => (
+                <Fragment key={l.poLineId}>
+                  <tr className="border-b border-stone-100 bg-stone-50"><td colSpan={4} className="px-6 py-1 text-xs font-bold text-gold uppercase">{materialName(l.materialId)} · received {num(l.receivedQty)} {unit(l.materialId)}</td></tr>
+                  {cmpRow('Rate', money(l.poRate), money(l.invRate), l.invRate !== l.poRate)}
+                  {cmpRow('Quantity', num(l.qty), num(l.invQty), l.invQty !== l.qty)}
+                  {cmpRow('GST %', `${l.poGst}%`, `${l.invGst}%`, l.poGst !== l.invGst)}
+                </Fragment>
+              ))}
+              <tr className="border-b border-stone-100 bg-stone-50"><td colSpan={4} className="px-6 py-1 text-xs font-bold text-gold uppercase">Bill total</td></tr>
+              {cmpRow('Basic value', money(r.basic.po), money(r.basic.invoice), r.basicDiff !== 0)}
+              {r.internal.discount > 0 && cmpRow('Discount', '− ' + money(r.internal.discount), '—', false)}
+              {cmpRow('GST', money(r.internal.gst), money(r.invoice.gst), Math.abs(r.invoice.gst - r.internal.gst) > 1)}
+              {(r.internal.transport > 0 || b.otherCharges > 0) && cmpRow('Transport / other', money(r.internal.transport), money(b.otherCharges), b.otherCharges > r.internal.transport)}
+              {cmpRow('Total', money(r.internal.total), money(b.invoiceTotal), Math.abs(r.totalDiff) > 1, true)}
             </tbody>
           </table>
-        </Card>
-      ))}
-      <Card title="Bill totals" flush className="mb-4">
-        <table className="w-full text-sm">
-          <thead><tr className="border-b border-stone-200 bg-stone-50 text-xs text-stone-500"><th className="px-4 py-2 text-left">Particular</th><th className="px-4 text-right">Company internal bill</th><th className="px-4 text-right">Vendor invoice</th></tr></thead>
-          <tbody>
-            {cmpRow('Basic value', money(r.basic.po), money(r.basic.invoice), r.basicDiff !== 0)}
-            {cmpRow('Discount', r.internal.discount ? '− ' + money(r.internal.discount) : '—', '—', false)}
-            {cmpRow('GST', money(r.internal.gst), money(r.invoice.gst), Math.abs(r.invoice.gst - r.internal.gst) > 1)}
-            {cmpRow('Transport / other charges', money(r.internal.transport), money(b.otherCharges), b.otherCharges > r.internal.transport)}
-            {cmpRow('TOTAL', money(r.internal.total), money(b.invoiceTotal), Math.abs(r.totalDiff) > 1)}
-          </tbody>
-        </table>
-        {b.exception && <p className="px-4 py-3 text-sm font-semibold text-red-700">Owner exception: payable is the vendor invoice amount.</p>}
-      </Card>
-      {actions.length > 0 && (
-        <Card title="Your action" className="mb-4">
-          <textarea className={inputCls} rows={2} aria-label="Remarks" placeholder="Remarks / clarification (needed for clarification, return, reject and exceptions)" value={remarks} onChange={(e) => setRemarks(e.target.value)} />
-          <div className="mt-3 flex flex-wrap justify-end gap-2">{actions.map(([, a, label, variant]) => <Button key={a} variant={variant} onClick={() => run(a, 'Bill updated.')}>{label}</Button>)}</div>
-        </Card>
-      )}
-      <History events={b.history} />
-    </>
+        </div>
+        {actions.length > 0 && (
+          <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-3 rounded-b-xl border-t border-stone-200 bg-stone-50 px-5 py-2.5">
+            <input className={`${inputCls} mr-auto !w-80 max-w-full`} aria-label="Remarks" placeholder="Remarks (needed to clarify, return or reject)" value={remarks} onChange={(e) => setRemarks(e.target.value)} />
+            {actions.map(([, a, label, variant]) => <Button key={a} variant={variant} onClick={() => run(a, 'Bill updated.')}>{label}</Button>)}
+          </div>
+        )}
+      </section>
+      {log && <Modal title="History" onClose={() => setLog(false)}><History events={b.history} /></Modal>}
+    </div>
   );
 }
 
