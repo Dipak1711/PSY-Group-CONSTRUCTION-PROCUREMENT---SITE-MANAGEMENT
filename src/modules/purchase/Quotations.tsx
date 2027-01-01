@@ -11,6 +11,7 @@ import { commit } from '../../services/storage';
 import { date, money, num } from '../../services/format';
 import { Badge, Button, Card, Empty, Field, Modal, NextStep, PageHeader, Select, Table, inputCls, useAction, useFeedback } from '../../components/common/ui';
 import { QuoteForm } from './QuoteForm';
+import * as G from '../../services/guide';
 
 export function Quotations() {
   const { db, user, request, vendor, vendorName, materialName } = useApp();
@@ -61,7 +62,7 @@ export function Quotations() {
       </Card>
       {entering && (
         <Modal title={`Rates from ${vendorName(entering.vendorId)}`} wide onClose={() => setEntry(undefined)}>
-          <QuoteForm key={entering.id} unlockFixed={admin} quote={entering} submitLabel="Save quotation" onSubmit={(input) => { if (act((d) => P.enterQuoteManually(d, user, entering.id, input), 'Quotation saved.')) setEntry(undefined); }} />
+          <QuoteForm key={entering.id} unlockFixed={admin} quote={entering} submitLabel="Save quotation" onSubmit={(input) => { if (act((d) => P.enterQuoteManually(d, user, entering.id, input), (d) => (['Sourcing', 'Returned to Purchase'].includes(d.requests.find((x) => x.id === entering.requestId)!.status) ? G.quoteSaved(d, entering.id) : 'Quotation saved.'))) setEntry(undefined); }} />
         </Modal>
       )}
       {adding && <AddQuotation requestId={chosen} onClose={() => setAdding(false)} onAdded={(id) => { setAdding(false); setEntry(id); }} />}
@@ -139,7 +140,7 @@ export function Comparison() {
 
   const decide = async (decision: 'approve' | 'reject' | 'return') => {
     if (decision === 'approve' && !(await confirm('Approve this purchase?', `Estimated value ${money(value.total)} across ${value.perVendor.length} vendor(s).`, 'Approve'))) return;
-    act((d) => P.decideSelection(d, user, r.id, decision, awards, remarks), decision === 'approve' ? 'Purchase approved.' : 'Decision recorded.');
+    act((d) => P.decideSelection(d, user, r.id, decision, awards, remarks), (d) => G.selectionDecided(d, r.id));
   };
   const submitted = cmp.quotes.filter((q) => q.status === 'Submitted').length;
   const highest = Math.max(0, ...cmp.vendors.filter((v) => v.complete).map((v) => v.total));
@@ -245,9 +246,9 @@ export function Comparison() {
           <div className="sticky bottom-0 z-20 flex flex-wrap items-center justify-end gap-3 rounded-b-xl border-t border-stone-200 bg-stone-50 px-5 py-2.5">
             {choosing && <input className={`${inputCls} mr-auto !w-96 max-w-full`} aria-label="Remarks" placeholder={deciding ? 'Remarks (needed to reject or return)' : 'Note for Partner'} value={remarks} onChange={(e) => setRemarks(e.target.value)} />}
             {choosing && r.items.length > 1 && <Button variant="outline" onClick={() => setPicked(cmp.splitAwards)}>Best rate per item</Button>}
-            {sending && <Button onClick={() => act((d) => P.sendToPartner(d, user, r.id, remarks, awards), 'Sent to Partner for approval.')}>Send to Partner</Button>}
+            {sending && <Button onClick={() => act((d) => P.sendToPartner(d, user, r.id, remarks, awards), (d) => G.sentToPartner(d, r.id))}>Send to Partner</Button>}
             {deciding && <><Button variant="danger" onClick={() => decide('reject')}>Reject</Button><Button variant="outline" onClick={() => decide('return')}>Return</Button><Button variant="success" onClick={() => decide('approve')}>Approve</Button></>}
-            {ordering && <Button variant="success" onClick={() => { const res = act((d) => P.generatePOs(d, user, r.id), 'Purchase Order generated.'); if (res) go(res.value.length === 1 ? `/orders/${res.value[0]}` : '/orders'); }}>Generate Purchase Order</Button>}
+            {ordering && <Button variant="success" onClick={() => { const res = act((d) => P.generatePOs(d, user, r.id), G.ordersGenerated); if (res) go(res.value.length === 1 ? `/orders/${res.value[0]}` : '/orders'); }}>Generate Purchase Order</Button>}
             {orders.map((o) => <Link key={o.id} to={`/orders/${o.id}`}><Button variant="outline">{o.no}</Button></Link>)}
           </div>
         )}

@@ -12,6 +12,21 @@ const newRequest = (db: DB) => P.saveRequest(db, owner(db), { siteId: 's1', requ
 const rates = (db: DB, rid: string, rate: number) => ({ lines: db.requests.find((r) => r.id === rid)!.items.map((i) => ({ itemId: i.id, rate, gst: 18 })), discountPct: 0, transport: 0, deliveryDays: 2, remarks: '', validUntil: addDays(5) });
 
 describe('admin control', () => {
+  it('gives a new site to the engineer and storekeeper named on it, and moves it when they change', () => {
+    const db = seed(), o = owner(db);
+    const [first, second] = db.users.filter((u) => u.role === 'engineer');
+    const keeper = db.users.find((u) => u.role === 'storekeeper')!;
+    saveMaster(db, o, 'sites', { name: 'New Site', code: 'NEW', address: 'x', engineerId: first.id, storekeeperId: keeper.id, status: 'Active' });
+    const site = db.sites[db.sites.length - 1];
+    expect(first.siteIds).toContain(site.id);
+    expect(keeper.siteIds).toContain(site.id);
+    saveMaster(db, o, 'sites', { ...site, engineerId: second.id });
+    expect(first.siteIds).not.toContain(site.id);
+    expect(second.siteIds).toContain(site.id);
+    saveMaster(db, o, 'users', { ...second, siteIds: second.siteIds.filter((s) => s !== site.id) });
+    expect(db.sites.find((s) => s.id === site.id)!.engineerId).toBe('');
+  });
+
   it('adds, edits and deletes unused records; refuses used ones and non-admins', () => {
     const db = seed();
     saveMaster(db, owner(db), 'vendors', { name: 'Temp Vendor', contact: 'A', whatsapp: '9', categories: ['Steel'], status: 'Active' });

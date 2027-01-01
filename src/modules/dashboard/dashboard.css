@@ -1,5 +1,5 @@
 /* Owner dashboard, in the same style as the Vardhman workspace dashboard. */
-.dash { --muted: #687489; }
+.dash { --muted: #46423f; }
 .dash a { text-decoration: none; }
 .dash small { font-size: 12px; font-weight: 400; color: var(--muted); }
 .dash-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
@@ -21,7 +21,7 @@
 .dash-kpi.violet { --tone: #8b6cf0; --soft: #f1edff; --line-tone: #ddd3fb; }
 .dash-kpi > i { position: absolute; z-index: 1; top: 14px; right: 14px; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; color: #fff; background: var(--tone); }
 .dash-kpi div { min-width: 0; }
-.dash-kpi span { display: block; padding-right: 40px; color: #475467; font-size: 13px; font-weight: 600; }
+.dash-kpi span { display: block; padding-right: 40px; color: #1f2430; font-size: 13px; font-weight: 600; }
 .dash-kpi b { display: block; margin: 10px 0 2px; font-size: 27px; line-height: 1.25; letter-spacing: -.02em; white-space: nowrap; }
 .dash-kpi small { display: block; color: var(--muted); font-size: 12px; }
 .dash-kpi em { color: #d92d20; font-style: normal; font-weight: 700; }

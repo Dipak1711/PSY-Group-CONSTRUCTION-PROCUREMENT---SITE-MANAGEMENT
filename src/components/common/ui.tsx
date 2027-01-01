@@ -3,17 +3,21 @@ import { ChevronDown, ChevronLeft, Inbox, LayoutDashboard, X, CheckCircle2, Aler
 import { Link, useLocation } from 'react-router-dom';
 import { NAV } from '../../app/nav';
 import { Kpi, type Tone } from './Kpi';
-import { commit, getFile } from '../../services/storage';
+import { commit, getDB, getFile } from '../../services/storage';
+import type { Guide } from '../../services/guide';
+import { NextStepPopup } from './NextStepPopup';
 import type { DB } from '../../types';
 
 /* ---------- Feedback: toasts and confirmation ---------- */
-interface Feedback { toast: (msg: string, bad?: boolean) => void; confirm: (title: string, body?: string, ok?: string) => Promise<boolean> }
+interface Feedback { guide: (g: Guide) => void; toast: (msg: string, bad?: boolean) => void; confirm: (title: string, body?: string, ok?: string) => Promise<boolean> }
 const Ctx = createContext<Feedback>(null!);
 export const useFeedback = () => useContext(Ctx);
 export function FeedbackProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<{ id: number; msg: string; bad?: boolean }[]>([]);
   const [ask, setAsk] = useState<{ title: string; body?: string; ok: string; done: (v: boolean) => void }>();
+  const [next, setNext] = useState<Guide>();
   const api = useMemo<Feedback>(() => ({
+    guide: setNext,
     toast: (msg, bad) => { const id = Math.random(); setToasts((t) => [...t, { id, msg, bad }]); setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), bad ? 6000 : 3500); },
     confirm: (title, body, ok = 'Confirm') => new Promise((done) => setAsk({ title, body, ok, done })),
   }), []);
@@ -21,6 +25,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={api}>
       {children}
+      {next && <NextStepPopup guide={next} onClose={() => setNext(undefined)} />}
       {ask && (
         <Modal title={ask.title} onClose={() => close(false)}>
           {ask.body && <p className="text-sm text-stone-600">{ask.body}</p>}
@@ -39,9 +44,15 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
 }
 /** Run a business action atomically and report the outcome. Returns undefined if it failed. */
 export function useAction() {
-  const { toast } = useFeedback();
-  return <T,>(fn: (db: DB) => T, success?: string): { value: T } | undefined => {
-    try { const value = commit(fn); if (success) toast(success); return { value }; }
+  const { toast, guide } = useFeedback();
+  // `success` is a short message, or builds the "what happens next" popup from the saved data.
+  return <T,>(fn: (db: DB) => T, success?: string | ((db: DB, value: T) => string | Guide)): { value: T } | undefined => {
+    try {
+      const value = commit(fn);
+      const done = typeof success === 'function' ? success(getDB(), value) : success;
+      if (typeof done === 'string') toast(done); else if (done) guide(done);
+      return { value };
+    }
     catch (e) { toast((e as Error).message, true); return undefined; }
   };
 }

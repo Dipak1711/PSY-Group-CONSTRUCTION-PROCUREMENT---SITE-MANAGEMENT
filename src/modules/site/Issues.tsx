@@ -9,6 +9,7 @@ import { download, issuePdf } from '../../services/pdf';
 import { today } from '../../services/clock';
 import { date, money, num } from '../../services/format';
 import { Button, Card, Combo, Field, Input, Modal, NumberInput, PageHeader, Select, Table, inputCls, useAction } from '../../components/common/ui';
+import * as G from '../../services/guide';
 
 export function Issues() {
   const { db, user, siteIds, siteName, contractorName, materialName, unit } = useApp();
@@ -47,7 +48,7 @@ function IssueForm({ onClose }: { onClose: () => void }) {
   const stock = f.siteId && f.materialId ? available(db, f.siteId, f.materialId) : 0;
   return (
     <Modal title="Issue material to contractor" wide onClose={onClose}>
-      <form onSubmit={(e) => { e.preventDefault(); if (act((d) => issueMaterial(d, user, { ...f, rate: charge ? f.rate : 0 }), 'Material issued. Stock and contractor statement updated.')) onClose(); }}>
+      <form onSubmit={(e) => { e.preventDefault(); if (act((d) => issueMaterial(d, user, { ...f, rate: charge ? f.rate : 0 }), G.materialIssued)) onClose(); }}>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Site" required><Select value={f.siteId} placeholder="Select site" options={siteIds.map((id) => ({ value: id, label: siteName(id) }))} onChange={(siteId) => setF({ ...f, siteId, contractorId: '', materialId: '', authorizedBy: site(siteId)?.manager ?? '' })} /></Field>
           <Field label="Contractor" required><Select value={f.contractorId} placeholder="Select contractor" options={db.contractors.filter((c) => c.siteId === f.siteId && c.status === 'Active').map((c) => ({ value: c.id, label: c.name }))} onChange={(contractorId) => setF({ ...f, contractorId })} /></Field>

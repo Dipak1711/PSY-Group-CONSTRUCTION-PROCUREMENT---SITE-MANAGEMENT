@@ -13,6 +13,7 @@ import type { Payment } from '../../types';
 import { today } from '../../services/clock';
 import { date, money } from '../../services/format';
 import { Badge, Button, Empty, Field, Input, Modal, NumberInput, PageHeader, Select, useAction, useFeedback } from '../../components/common/ui';
+import * as G from '../../services/guide';
 
 export function Payments() {
   const { db, user, vendorName, contractorName, siteName } = useApp();
@@ -151,7 +152,7 @@ function PaymentForm({ billId, onClose }: { billId: string; onClose: () => void 
   const balance = f.partyId ? C.partyBalance(db, f.partyType, f.partyId) : 0;
   return (
     <Modal title="Record payment" wide onClose={onClose}>
-      <form onSubmit={(e) => { e.preventDefault(); if (act((d) => createPayment(d, user, f), f.advance && user.role !== 'owner' ? 'Advance sent to Owner for authorisation.' : 'Payment recorded in the ledger.')) onClose(); }}>
+      <form onSubmit={(e) => { e.preventDefault(); if (act((d) => createPayment(d, user, f), G.paymentSaved)) onClose(); }}>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Pay to"><Select value={f.partyType} options={[{ value: 'vendor', label: 'Vendor' }, { value: 'contractor', label: 'Contractor' }]} onChange={(t) => setF({ ...f, partyType: t as 'vendor', partyId: '', billId: undefined, amount: 0 })} /></Field>
           <Field label={vendor ? 'Vendor' : 'Contractor'} required hint={f.partyId ? `Outstanding: ${money(Math.max(0, balance))}` : undefined}><Select value={f.partyId} placeholder="Select" options={(vendor ? db.vendors : db.contractors).map((p) => ({ value: p.id, label: p.name }))} onChange={(partyId) => setF({ ...f, partyId, billId: undefined, amount: vendor ? 0 : Math.max(0, C.partyBalance(db, 'contractor', partyId)) })} /></Field>

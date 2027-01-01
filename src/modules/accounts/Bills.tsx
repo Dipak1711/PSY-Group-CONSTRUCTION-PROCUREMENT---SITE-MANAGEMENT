@@ -14,6 +14,7 @@ import { date, money, num } from '../../services/format';
 import type { Bill } from '../../types';
 import { Attachment, Badge, Button, Card, Empty, Field, Input, Modal, NextStep, NumberInput, PageHeader, Select, Table, Tabs, inputCls, useAction, useFeedback } from '../../components/common/ui';
 import { History } from '../../components/common/History';
+import * as G from '../../services/guide';
 
 const match = (b: Bill) => (C.reconcile(b).issues.length ? 'Discrepancy' : 'Matched');
 
@@ -80,7 +81,7 @@ function InvoiceForm({ onClose }: { onClose: () => void }) {
     setBusy(true);
     let stored: { fileId: string; fileName: string } | undefined;
     try { if (file) stored = await storeAttachment(file); } catch (err) { toast((err as Error).message, true); setBusy(false); return; }
-    const res = act((d) => A.createBill(d, user, { ...f, ...stored, poId, lines, invoiceTotal }), 'Invoice saved and internal bill prepared.');
+    const res = act((d) => A.createBill(d, user, { ...f, ...stored, poId, lines, invoiceTotal }), G.billUpdated);
     if (!res && stored) removeFile(stored.fileId);
     setBusy(false);
     if (res) { onClose(); go(`/bills/${res.value}`); }
@@ -135,7 +136,7 @@ export function BillDetail() {
   if (!b || !siteIds.includes(b.siteId)) return <Empty text="Bill not found." />;
   const r = C.reconcile(b), po = order(b.poId)!;
   const due = C.billDue(db, b);
-  const run = (a: A.BillAction, ok: string) => { if (act((d) => A.actOnBill(d, user, b.id, a, remarks), ok)) setRemarks(''); };
+  const run = (a: A.BillAction) => { if (act((d) => A.actOnBill(d, user, b.id, a, remarks), (d) => G.billUpdated(d, b.id))) setRemarks(''); };
   const s = b.status;
   const buttons: [boolean, A.BillAction, string, 'success' | 'primary' | 'outline' | 'danger'][] = [
     [s === 'Pending Verification' && can(db, user, 'bill.verify') && !r.issues.length, 'verify', 'Verify & send to Partner', 'success'],
@@ -219,7 +220,7 @@ export function BillDetail() {
         {actions.length > 0 && (
           <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-3 rounded-b-xl border-t border-stone-200 bg-stone-50 px-5 py-2.5">
             <input className={`${inputCls} mr-auto !w-80 max-w-full`} aria-label="Remarks" placeholder="Remarks (needed to clarify, return or reject)" value={remarks} onChange={(e) => setRemarks(e.target.value)} />
-            {actions.map(([, a, label, variant]) => <Button key={a} variant={variant} onClick={() => run(a, 'Bill updated.')}>{label}</Button>)}
+            {actions.map(([, a, label, variant]) => <Button key={a} variant={variant} onClick={() => run(a)}>{label}</Button>)}
           </div>
         )}
       </section>

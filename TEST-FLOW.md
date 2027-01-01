@@ -1,6 +1,6 @@
 # PSY ERP – full workflow test
 
-Open http://localhost:5173. Password for every demo account: `psy123` (or click the role on the sign-in page).
+Open http://localhost:5173. Password for every demo account: `psy123` (or pick the role on the sign-in page and click Sign In).
 Optional: Settings → Company & Backup → **Export backup**, then **Reset Demo Data** to start clean.
 
 Example: 200 bundles of Wire for Site A. Note down anything confusing or slow in the last column.

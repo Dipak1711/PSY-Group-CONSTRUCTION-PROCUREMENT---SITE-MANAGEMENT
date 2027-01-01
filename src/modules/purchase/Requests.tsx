@@ -11,6 +11,7 @@ import { date, money, num } from '../../services/format';
 import { Badge, Button, Card, Combo, Details, Empty, Field, Input, Modal, NextStep, NumberInput, PageHeader, Select, Table, Tabs, inputCls, useAction, useFeedback } from '../../components/common/ui';
 import { History } from '../../components/common/History';
 import { RequestProgress } from './RequestProgress';
+import * as G from '../../services/guide';
 
 export function Requests() {
   const { db, user, siteIds, siteName, materialName, userName } = useApp();
@@ -63,7 +64,7 @@ export function RequestForm() {
   const setItem = (n: number, patch: Partial<(typeof f.items)[number]>) => setF({ ...f, items: f.items.map((x, i) => (i === n ? { ...x, ...patch } : x)) });
   const options = db.materials.filter((m) => m.status === 'Active').map((m) => ({ value: m.id, label: m.name, hint: `${m.category} · ${m.unit}` }));
   const save = (submit: boolean) => {
-    const res = act((d) => P.saveRequest(d, user, { ...f, id: existing?.id }, submit), submit ? 'Request submitted to the Purchase Manager.' : override ? 'Request updated.' : 'Draft saved.');
+    const res = act((d) => P.saveRequest(d, user, { ...f, id: existing?.id }, submit), submit && !override ? G.requestSubmitted : override ? 'Request updated.' : 'Draft saved.');
     if (res) go(`/requests/${res.value}`);
   };
   return (
@@ -146,7 +147,7 @@ export function RequestDetail() {
       {decide && (
         <Modal title={decide === 'reject' ? 'Reject request' : 'Return for clarification'} onClose={() => setDecide(undefined)}>
           <Field label="Reason" required><textarea autoFocus className={inputCls} rows={3} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
-          <div className="mt-4 flex justify-end"><Button onClick={() => { if (act((d) => P.reviewRequest(d, user, r.id, decide, reason), 'Saved and Site Engineer notified.')) { setDecide(undefined); setReason(''); } }}>Confirm</Button></div>
+          <div className="mt-4 flex justify-end"><Button onClick={() => { if (act((d) => P.reviewRequest(d, user, r.id, decide, reason), (d) => G.requestReviewed(d, r.id))) { setDecide(undefined); setReason(''); } }}>Confirm</Button></div>
         </Modal>
       )}
       {sourcing && <SourcingModal requestId={r.id} onClose={() => setSourcing(false)} />}
@@ -199,7 +200,7 @@ function SourcingModal({ requestId, onClose }: { requestId: string; onClose: () 
       <div className="flex flex-wrap items-end justify-between gap-3">
         <Field label="Quotation valid / submit by" required><Input type="date" min={today()} value={validUntil} onChange={(e) => setValid(e.target.value)} /></Field>
         <Button variant="success" onClick={() => {
-          if (!act((d) => P.startSourcing(d, user, r.id, plan, validUntil), 'Vendors selected.')) return;
+          if (!act((d) => P.startSourcing(d, user, r.id, plan, validUntil), (d) => G.sourcingStarted(d, r.id))) return;
           onClose(); go(plan.some((p) => p.method === 'quote') ? `/quotations?request=${r.id}` : `/comparison/${r.id}`);
         }}>Approve for Quotation</Button>
       </div>

@@ -8,6 +8,7 @@ import { addWork } from '../../services/actions/accounts';
 import { today } from '../../services/clock';
 import { date, money, num } from '../../services/format';
 import { Button, Card, Field, Input, Modal, NumberInput, PageHeader, Select, Stat, Table, useAction } from '../../components/common/ui';
+import * as G from '../../services/guide';
 
 export function Ledger({ type }: { type: 'vendor' | 'contractor' }) {
   const { db, user, siteName, vendorName, contractorName } = useApp();
@@ -59,7 +60,7 @@ function WorkForm({ onClose }: { onClose: () => void }) {
   const [f, setF] = useState({ contractorId: '', date: today(), amount: 0, description: '' });
   return (
     <Modal title="Contractor work bill" onClose={onClose}>
-      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (act((d) => addWork(d, user, f), 'Work bill added to contractor ledger.')) onClose(); }}>
+      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (act((d) => addWork(d, user, f), G.workAdded)) onClose(); }}>
         <Field label="Contractor" required><Select value={f.contractorId} placeholder="Select contractor" options={db.contractors.map((c) => ({ value: c.id, label: c.name }))} onChange={(contractorId) => setF({ ...f, contractorId })} /></Field>
         <Field label="Date" required><Input type="date" max={today()} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
         <Field label="Amount payable (₹)" required><NumberInput value={f.amount} onChange={(amount) => setF({ ...f, amount })} /></Field>

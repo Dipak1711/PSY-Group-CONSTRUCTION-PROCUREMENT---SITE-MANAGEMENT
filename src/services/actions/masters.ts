@@ -30,9 +30,25 @@ export function saveMaster(db: DB, user: User, kind: MasterKind, record: Record<
     }
   }
   const existing = list.find((x) => x.id === record.id);
+  const before = { ...existing };
+  const id: string = existing?.id ?? uid();
   if (existing) Object.assign(existing, record);
-  else list.push({ ...record, id: uid() });
+  else list.push({ ...record, id });
+  if (kind === 'sites') assignSite(db, id, before, record);
+  // A site removed from a user must not keep naming that user.
+  if (kind === 'users') for (const s of db.sites) for (const k of SITE_STAFF) if (s[k] === id && !record.siteIds?.includes(s.id)) s[k] = '';
   log(db, user, existing ? 'Updated' : 'Added', kind, record.name);
+}
+
+const SITE_STAFF = ['engineerId', 'storekeeperId'] as const;
+/** Naming someone on a site gives that login the site; replacing them takes it away. */
+function assignSite(db: DB, siteId: string, before: Record<string, any>, after: Record<string, any>) {
+  for (const key of SITE_STAFF) {
+    const old = db.users.find((u) => u.id === before[key]);
+    if (old && old.id !== after[key]) old.siteIds = old.siteIds.filter((s) => s !== siteId);
+    const person = db.users.find((u) => u.id === after[key]);
+    if (person && !person.siteIds.includes(siteId)) person.siteIds = [...person.siteIds, siteId];
+  }
 }
 
 export function setRate(db: DB, user: User, vendorId: string, materialId: string, rate: number) {

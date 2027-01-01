@@ -6,6 +6,7 @@ import { decidePayment } from '../../services/actions/accounts';
 import { dateTime, money } from '../../services/format';
 import { Badge, Button, Card, Field, Modal, PageHeader, Table, Tabs, inputCls, useAction } from '../../components/common/ui';
 import { History } from '../../components/common/History';
+import * as G from '../../services/guide';
 
 export function Approvals() {
   const { db, user, userName } = useApp();
@@ -21,7 +22,7 @@ export function Approvals() {
     ...db.payments.map((p) => ({ type: 'Payment', no: p.no, link: '/payments', siteId: p.siteId, events: p.history })),
   ].flatMap((x) => x.events.filter((e) => e.userId === user.id && /approv|reject|return|clarif|resolved|verified/i.test(e.action)).map((e) => ({ ...x, ...e }))).sort((a, b) => b.at.localeCompare(a.at));
   const payment = open?.kind === 'payment' ? db.payments.find((p) => p.id === open.id) : undefined;
-  const decide = (ok: boolean) => { if (act((d) => decidePayment(d, user, payment!.id, ok, remarks), ok ? 'Advance approved.' : 'Advance rejected.')) { setOpen(undefined); setRemarks(''); } };
+  const decide = (ok: boolean) => { if (act((d) => decidePayment(d, user, payment!.id, ok, remarks), (d) => G.paymentSaved(d, payment!.id))) { setOpen(undefined); setRemarks(''); } };
   return (
     <>
       <PageHeader title="Approvals Center" />

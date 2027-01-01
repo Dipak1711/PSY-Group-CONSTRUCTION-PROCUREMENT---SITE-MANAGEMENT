@@ -10,6 +10,7 @@ import { removeFile } from '../../services/storage';
 import { today } from '../../services/clock';
 import { date, num } from '../../services/format';
 import { Attachment, Badge, Card, Empty, Field, Input, NextStep, NumberInput, PageHeader, Table, Button, inputCls, useAction, useFeedback } from '../../components/common/ui';
+import * as G from '../../services/guide';
 
 export function Receiving() {
   const { db, user, siteIds, siteName, vendorName } = useApp();
@@ -52,7 +53,7 @@ function ReceiveForm({ poId, onDone }: { poId: string; onDone: () => void }) {
     setBusy(true);
     let stored: { fileId: string; fileName: string } | undefined;
     try { if (file) stored = await storeAttachment(file); } catch (err) { toast((err as Error).message, true); setBusy(false); return; }
-    const res = act((d) => receiveMaterial(d, user, { ...f, ...stored, poId, qty }), 'Receipt saved. Stock updated.');
+    const res = act((d) => receiveMaterial(d, user, { ...f, ...stored, poId, qty }), G.materialReceived);
     if (!res && stored) removeFile(stored.fileId);
     setBusy(false);
     if (res) onDone();
