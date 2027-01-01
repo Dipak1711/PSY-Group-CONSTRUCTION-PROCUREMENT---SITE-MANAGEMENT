@@ -4,7 +4,7 @@ import { useDB } from '../../services/storage';
 import { useFeedback } from '../../components/common/ui';
 import { DEMO_PASSWORD } from '../../data/seed';
 import { LoginBackground } from './LoginBackground';
-import { STAGES } from '../../services/guide';
+import { PurchaseFlow } from './PurchaseFlow';
 import './login-motion.css';
 
 const DEMO = [
@@ -60,16 +60,7 @@ export function Login({ onLogin }: { onLogin: (id: string) => void }) {
           <video src="/login.mp4" autoPlay muted loop playsInline aria-label="PSY Group construction site animation"
             className="absolute top-1/2 left-1/2 h-[122%] max-w-none -translate-x-1/2 -translate-y-1/2 brightness-[1.045] contrast-[1.04] [mask-image:linear-gradient(90deg,transparent,#000_6%,#000_94%,transparent)]" />
         </div>
-        {/* How a purchase moves through the system. */}
-        <ol aria-label="Purchase flow" className="lm-in relative mx-auto mb-6 grid w-full max-w-2xl flex-none grid-cols-7 px-4" style={after(0.5)}>
-          <span aria-hidden className="absolute top-3.5 right-[calc((100%-2rem)/14+1rem)] left-[calc((100%-2rem)/14+1rem)] h-0.5 bg-stone-200"><span className="lm-track block h-full bg-gold" /></span>
-          {STAGES.map((stage, i) => (
-            <li key={stage} className="relative flex flex-col items-center gap-2 text-center">
-              <span className="lm-dot grid size-7 place-items-center rounded-full border border-[#d9c7ab] bg-white text-[11px] font-bold text-gold" style={after(i * 1.2)}>{i + 1}</span>
-              <span className="lm-name text-[11px] leading-tight font-semibold text-stone-500" style={after(i * 1.2)}>{stage}</span>
-            </li>
-          ))}
-        </ol>
+        <PurchaseFlow />
       </div>
       <div className="relative flex items-center justify-center bg-[#faf6f0] px-5 py-6 sm:px-10">
         <LoginBackground />

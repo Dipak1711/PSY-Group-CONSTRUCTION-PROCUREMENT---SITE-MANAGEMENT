@@ -7,24 +7,22 @@
 /* Light sweeping across the Sign In button. */
 .lm-shine::after { content: ''; position: absolute; top: 0; bottom: 0; left: -40%; width: 30%; transform: skewX(-20deg); background: linear-gradient(90deg, transparent, #ffffff45, transparent); animation: lm-shine 3.6s ease-in-out infinite; }
 
-/* Purchase flow strip: one step lights up at a time, 1.2s each, 7 steps = 8.4s. */
-.lm-track { transform-origin: left; animation: lm-track 8.4s linear infinite; }
-.lm-dot { animation: lm-dot 8.4s ease-out infinite; animation-delay: var(--d); }
-.lm-name { animation: lm-name 8.4s ease-out infinite; animation-delay: var(--d); }
+/* Money bursting from the Payment step. It plays once each time the step is reached. */
+.lm-money { position: absolute; top: 0; left: 50%; margin-left: -12px; opacity: 0; pointer-events: none; animation: lm-money 2.1s ease-out forwards; }
 
 @keyframes lm-in { from { opacity: 0; transform: translateY(18px); } }
 @keyframes lm-pop { from { opacity: 0; transform: translateY(14px) scale(.85); } }
 @keyframes lm-line { from { transform: scaleX(0); } }
 @keyframes lm-bounce { from { transform: scale(.5) rotate(-18deg); } }
 @keyframes lm-shine { 0%, 55% { left: -40%; } 85%, 100% { left: 130%; } }
-@keyframes lm-track { from { transform: scaleX(0); } 86%, 100% { transform: scaleX(1); } }
-@keyframes lm-dot {
-  0%, 12% { background: #602127; border-color: #602127; color: #fff; transform: scale(1.18); box-shadow: 0 0 0 6px #6021271f; }
-  16%, 100% { background: #fff; border-color: #d9c7ab; color: #957859; transform: scale(1); box-shadow: 0 0 0 0 transparent; }
+@keyframes lm-money {
+  0% { opacity: 0; transform: translate(0, 0) scale(.3) rotate(0); }
+  12% { opacity: 1; }
+  70% { opacity: 1; transform: translate(var(--x), var(--y)) scale(1) rotate(var(--r)); }
+  100% { opacity: 0; transform: translate(var(--x), calc(var(--y) + 26px)) scale(.9) rotate(var(--r)); }
 }
-@keyframes lm-name { 0%, 12% { color: #602127; } 16%, 100% { color: #6f6a66; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .lm-in, .lm-pop, .lm-title-line, .lm-picked-icon, .lm-track, .lm-dot, .lm-name, .lm-shine::after { animation: none; }
+  .lm-in, .lm-pop, .lm-title-line, .lm-picked-icon, .lm-money, .lm-shine::after { animation: none; }
   .lm-shine::after { display: none; }
 }

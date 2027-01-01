@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { ShieldAlert } from 'lucide-react';
 import { useDB } from '../services/storage';
 import { can, canOpen, type Action } from './permissions';
@@ -37,11 +37,12 @@ export default function App() {
   const db = useDB();
   const [userId, setUserId] = useState(() => sessionStorage.getItem(SESSION));
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const user = db.users.find((u) => u.id === userId && u.status === 'Active');
   const login = (id: string | null) => { id ? sessionStorage.setItem(SESSION, id) : sessionStorage.removeItem(SESSION); setUserId(id); };
 
   if (pathname.startsWith('/quote/')) return <Routes key={pathname}><Route path="/quote/:token" element={<VendorQuote />} /></Routes>;
-  if (!user) return <Login onLogin={login} />;
+  if (!user) return <Login onLogin={(id) => { navigate('/', { replace: true }); login(id); }} />;
 
   const page = (path: string, el: ReactNode, key = path, action?: Action) => <Route key={key} path={key} element={<Guard page={path} action={action}>{el}</Guard>} />;
   return (
