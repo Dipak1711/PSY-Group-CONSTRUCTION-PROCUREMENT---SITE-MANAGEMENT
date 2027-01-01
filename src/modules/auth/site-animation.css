@@ -1,0 +1,27 @@
+/* Movements for the sign-in site animation. SVG parts turn about their own (0,0). */
+.sa-body { animation: sa-bob 1.5s ease-in-out infinite; }
+.sa-reach { animation: sa-reach 1.5s ease-in-out infinite; }
+.sa-twist { animation: sa-twist 1s ease-in-out infinite; }
+.sa-flow { stroke-dasharray: 14 10; animation: sa-flow 1s linear infinite; }
+.sa-blink { animation: sa-blink 1.5s steps(1) infinite; }
+.sa-glow { animation: sa-glow 3s ease-in-out infinite; }
+.sa-spark { animation: sa-spark 1.5s steps(1) infinite; }
+.sa-drop { animation: sa-drop 1.5s ease-in infinite; }
+.sa-lay { opacity: 0; animation: sa-lay 6s ease-out infinite; }
+.sa-cable { animation: sa-cable 6s ease-in-out infinite; }
+.sa-load { animation: sa-load 6s ease-in-out infinite; }
+.sa-walk { animation: sa-walk 6s ease-in-out infinite; }
+@keyframes sa-bob { 50% { transform: translateY(2.5px); } }
+@keyframes sa-reach { 0%, 100% { transform: rotate(-22deg); } 50% { transform: rotate(16deg); } }
+@keyframes sa-twist { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(20deg); } }
+@keyframes sa-flow { to { stroke-dashoffset: -24; } }
+@keyframes sa-blink { 50% { opacity: .2; } }
+@keyframes sa-glow { 0%, 100% { opacity: .08; } 50% { opacity: .45; } }
+@keyframes sa-spark { 0%, 45% { opacity: 1; } 15%, 30%, 60% { opacity: 0; } }
+@keyframes sa-drop { from { transform: translateY(0); opacity: 1; } to { transform: translateY(20px); opacity: 0; } }
+@keyframes sa-lay { 0% { opacity: 0; transform: translateY(-16px); } 10%, 82% { opacity: 1; transform: translateY(0); } 92%, 100% { opacity: 0; transform: translateY(0); } }
+/* the cable is 70 units long at scale 1, starting 6 units down */
+@keyframes sa-cable { 0%, 100% { transform: translateY(0) scaleY(1); } 50% { transform: translateY(-3px) scaleY(1.5); } }
+@keyframes sa-load { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(35px); } }
+@keyframes sa-walk { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(130px); } }
+@media (prefers-reduced-motion: reduce) { .sa * { animation: none !important; } .sa-lay { opacity: 1; } }

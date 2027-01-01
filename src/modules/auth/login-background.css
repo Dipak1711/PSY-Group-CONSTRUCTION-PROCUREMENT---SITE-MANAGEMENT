@@ -1,0 +1,24 @@
+/* Moving background behind the sign-in form. The grid moves exactly one 32px square per loop, so it never jumps. */
+.lb-grid {
+  position: absolute; inset: 0;
+  background-image: linear-gradient(to right, #95785930 1px, transparent 1px), linear-gradient(to bottom, #95785930 1px, transparent 1px);
+  background-size: 32px 32px;
+  mask-image: radial-gradient(ellipse at center, transparent 28%, #000 88%);
+  animation: lb-grid 4s linear infinite;
+}
+.lb-glow { position: absolute; width: 55%; aspect-ratio: 1; border-radius: 50%; animation: lb-glow 14s ease-in-out infinite alternate; }
+.lb-glow-1 { top: -14%; right: -12%; background: radial-gradient(closest-side, #6021272b, transparent); }
+.lb-glow-2 { bottom: -18%; left: -14%; background: radial-gradient(closest-side, #c9964a45, transparent); animation-duration: 18s; animation-direction: alternate-reverse; }
+.lb-icon { position: absolute; top: 100%; color: #957859; opacity: 0; animation: lb-rise linear infinite; }
+
+@keyframes lb-grid { to { background-position: 32px 32px; } }
+@keyframes lb-glow { to { transform: translate(-22%, 26%) scale(1.2); } }
+@keyframes lb-rise {
+  0% { transform: translateY(0) rotate(-12deg); opacity: 0; }
+  12%, 80% { opacity: .38; }
+  100% { transform: translateY(-108dvh) rotate(20deg); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lb-grid, .lb-glow { animation: none; }
+  .lb-icon { display: none; }
+}
