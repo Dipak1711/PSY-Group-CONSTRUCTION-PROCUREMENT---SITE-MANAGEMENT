@@ -1,5 +1,7 @@
 import { Link } from 'react-router-dom';
-import { AlertTriangle, Boxes, Building2, ClipboardList, FileText, HardHat, MessageSquareQuote, PackageCheck, Receipt, Scale, Truck, Wallet, CheckSquare, PackageMinus } from 'lucide-react';
+import { CountUp, OTHER, SERIES } from './charts';
+import './dashboard.css';
+import { AlertTriangle, ArrowUpRight, ChevronRight, Plus, TrendingUp, Boxes, ClipboardList, FileText, HardHat, MessageSquareQuote, PackageCheck, Receipt, Scale, Truck, Wallet, CheckSquare, PackageMinus } from 'lucide-react';
 import { useApp } from '../../app/session';
 import { ROLE_LABEL } from '../../app/permissions';
 import * as C from '../../services/calculations';
@@ -14,7 +16,7 @@ export function Dashboard() {
   const View = { owner: Owner, partner: Partner, purchase: Purchase, engineer: Site, storekeeper: Site, accountant: Accounts, contractor: ContractorView }[user.role];
   return (
     <>
-      <PageHeader title={`Welcome, ${user.name.split(' ')[0]}`} hint={`${ROLE_LABEL[user.role]} dashboard · ${date(today())}`} />
+      {user.role !== 'owner' && <PageHeader title={`Welcome, ${user.name.split(' ')[0]}`} hint={`${ROLE_LABEL[user.role]} dashboard · ${date(today())}`} />}
       <View />
     </>
   );
@@ -31,57 +33,168 @@ function useNumbers() {
   return { ...app, requests: mine(db.requests), bills: mine(db.bills), orders, open: orders.filter((o) => o.status !== 'Fully Received'), stock, stockValue };
 }
 
+const Kpi = ({ to, tone, icon, label, value, format, sub }: { to: string; tone: string; icon: React.ReactNode; label: string; value: number; format?: (n: number) => string; sub: React.ReactNode }) => (
+  <Link to={to} className={`dash-kpi ${tone}`}><i>{icon}</i><div><span>{label}</span><b><CountUp value={value} format={format} /></b><small>{sub}</small></div></Link>
+);
+const Box = ({ title, to, link, children, flush }: { title: string; to?: string; link?: string; children: React.ReactNode; flush?: boolean }) => (
+  <section className="card"><div className="card-head"><h2>{title}</h2>{to && <Link to={to}>{link}</Link>}</div>{flush ? children : <div className="card-body">{children}</div>}</section>
+);
+
+/** The business on one screen. Every figure comes from stored records and opens the matching page. */
 function Owner() {
   const n = useNumbers();
-  const { db } = n;
-  const months = [...Array(6)].map((_, i) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - (5 - i)); return { key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, label: d.toLocaleString('en-GB', { month: 'short' }) }; });
-  const spend = months.map((m) => ({ ...m, value: C.sum(n.orders.filter((o) => o.date.startsWith(m.key)), (o) => C.poTotals(o.source).total) }));
-  const max = Math.max(1, ...spend.map((s) => s.value));
-  const byCategory = Object.entries(n.orders.flatMap((o) => o.source.lines).reduce<Record<string, number>>((a, l) => { const c = n.material(l.materialId)!.category; a[c] = (a[c] ?? 0) + l.qty * l.rate; return a; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const { db, user, vendorName } = n;
+  const value = (orders: typeof n.orders) => C.sum(orders, (o) => C.poTotals(o.source).total);
+  /** Share of the ordered material (by value) that has arrived at site. */
+  const delivered = (orders: typeof n.orders) => {
+    const lines = orders.flatMap((o) => o.lines);
+    const ordered = C.sum(lines, (l) => l.qty * l.rate);
+    return ordered ? Math.floor((C.sum(lines, (l) => Math.min(l.received, l.qty) * l.rate) / ordered) * 100) : 0;
+  };
+  const rupees = (v: number) => money(Math.round(v));
+  const short = (v: number) => (v >= 1e7 ? `₹${(v / 1e7).toFixed(2)} Cr` : v >= 1e5 ? `₹${(v / 1e5).toFixed(2)} L` : rupees(v));
+
+  const posted = db.payments.filter((p) => p.status === 'Posted');
+  const months = [...Array(6)].map((_, i) => {
+    const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - (5 - i));
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    return { key, label: d.toLocaleString('en-GB', { month: 'short' }), purchases: value(n.orders.filter((o) => o.date.startsWith(key))), payments: C.sum(posted.filter((p) => p.date.startsWith(key)), (p) => p.amount) };
+  });
+  const max = Math.max(1, ...months.flatMap((m) => [m.purchases, m.payments]));
+
+  const due = Math.max(0, C.outstanding(db, 'vendor'));
+  const contractorDue = C.outstanding(db, 'contractor');
+  const tasks = pendingApprovals(db, user);
+  const status = (...s: string[]) => n.requests.filter((r) => s.includes(r.status)).length;
+  const toPay = n.bills.filter((b) => C.billDue(db, b) > 0).length;
+  const billsToCheck = n.bills.filter((b) => !['Approved', 'Rejected'].includes(b.status)).length;
+
+  // The path a purchase takes, with what is waiting at each step right now.
+  const flow: [string, number, string, React.ReactNode][] = [
+    ['Requests to review', status('Pending Review'), '/requests', <ClipboardList size={19} />],
+    ['In quotation', status('Sourcing', 'Returned to Purchase'), '/quotations', <MessageSquareQuote size={19} />],
+    ['Partner approval', status('Partner Approval'), '/comparison', <CheckSquare size={19} />],
+    ['Material to receive', n.open.length, '/orders', <Truck size={19} />],
+    ['Bills to check', billsToCheck, '/bills', <Receipt size={19} />],
+    ['Payments to make', toPay, '/payments', <Wallet size={19} />],
+  ];
+
+  const late = n.open.filter((o) => addDays(o.deliveryDays, new Date(o.date + 'T00:00:00')) < today()).length;
+  const attention = [
+    { count: late, text: 'Late deliveries', to: '/orders', tone: 'red' },
+    { count: n.bills.filter((b) => b.status === 'Clarification').length, text: 'Bills held for clarification', to: '/bills', tone: 'red' },
+    { count: tasks.length, text: 'Approvals waiting', to: '/approvals', tone: 'amber' },
+    { count: status('Approved'), text: 'Purchase orders to generate', to: '/comparison', tone: 'amber' },
+    { count: status('Pending Review'), text: 'New material requests', to: '/requests', tone: 'blue' },
+    { count: toPay, text: 'Approved bills to pay', to: '/payments', tone: 'blue' },
+  ].filter((a) => a.count > 0);
+
+  const categories = Object.entries(n.orders.flatMap((o) => o.source.lines).reduce<Record<string, number>>((a, l) => { const c = n.material(l.materialId)!.category; a[c] = (a[c] ?? 0) + l.qty * l.rate; return a; }, {})).sort((a, b) => b[1] - a[1]);
+  const bought = C.sum(categories, (c) => c[1]) || 1;
+  const top = categories.slice(0, 4).map(([label, v], i) => ({ label, value: v, color: SERIES[i] }));
+  const slices = categories.length > 4 ? [...top, { label: 'Other', value: C.sum(categories.slice(4), (c) => c[1]), color: OTHER }] : top;
+  let start = 0;
+
+  const byVendor = new Map<string, number>();
+  for (const o of n.orders) byVendor.set(o.vendorId, (byVendor.get(o.vendorId) ?? 0) + C.poTotals(o.source).total);
+  const vendors = [...byVendor].sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const hour = new Date().getHours();
+
   return (
-    <>
-      <div className={grid}>
-        <Stat label="Active sites" value={db.sites.filter((s) => s.status === 'Active').length} to="/sites" icon={<Building2 size={16} />} />
-        <Stat label="Purchase requests" value={n.requests.length} to="/requests" icon={<ClipboardList size={16} />} />
-        <Stat label="Pending approvals" value={pendingApprovals(db, n.user).length} to="/approvals" icon={<CheckSquare size={16} />} alert />
-        <Stat label="Active purchase orders" value={n.open.length} to="/orders" icon={<FileText size={16} />} />
-        <Stat label="Pending deliveries (lines)" value={n.open.flatMap((o) => o.lines).filter((l) => l.pending > 0).length} to="/orders" icon={<Truck size={16} />} />
-        <Stat label="Inventory value (approx.)" value={money(Math.round(n.stockValue))} to="/inventory" icon={<Boxes size={16} />} />
-        <Stat label="Vendor outstanding" value={money(C.outstanding(db, 'vendor'))} to="/ledger/vendor" icon={<Wallet size={16} />} />
-        <Stat label="Contractor outstanding" value={money(C.outstanding(db, 'contractor'))} to="/ledger/contractor" icon={<HardHat size={16} />} />
-        <Stat label="Pending bills" value={n.bills.filter((b) => !['Approved', 'Rejected'].includes(b.status)).length} to="/bills" icon={<Receipt size={16} />} />
-        <Stat label="Stock items in hand" value={n.stock.filter((r) => r.available > 0).length} to="/inventory" icon={<PackageCheck size={16} />} />
+    <div className="dash">
+      <div className="dash-head">
+        <div><h1 className="text-xl font-bold tracking-tight text-ink">Good {hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening'}, {user.name.split(' ')[0]}</h1><p className="text-sm text-stone-500">Project overview as on {date(today())}</p></div>
+        <div className="flex flex-wrap gap-2">
+          <Link to="/requests/new" className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-dark"><Plus size={15} />Material request</Link>
+          <Link to="/payments" className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50"><Plus size={15} />Payment</Link>
+        </div>
       </div>
-      <div className="mb-4 grid gap-4 lg:grid-cols-3">
-        <Card title="Monthly purchase spending (PO value)" className="lg:col-span-2">
-          <div className="flex h-48 items-end gap-3">
-            {spend.map((s) => (
-              <div key={s.key} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
-                <span className="text-[11px] text-stone-500">{s.value ? `₹${(s.value / 100000).toFixed(1)}L` : '–'}</span>
-                <div className="w-full max-w-14 rounded-t-md bg-brand" style={{ height: `${(s.value / max) * 80}%` }} title={money(s.value)} />
-                <span className="text-xs font-medium text-stone-500">{s.label}</span>
+
+      <div className="dash-kpis">
+        <Kpi to="/orders" tone="" icon={<TrendingUp size={20} />} label="Total purchases" value={Math.round(value(n.orders))} format={short} sub={`${short(months[5].purchases)} this month`} />
+        <Kpi to="/ledger/vendor" tone="red" icon={<ArrowUpRight size={20} />} label="Vendor outstanding" value={Math.round(due)} format={short} sub={`${toPay} approved bill(s) to pay`} />
+        <Kpi to="/ledger/contractor" tone="amber" icon={<HardHat size={20} />} label="Contractor outstanding" value={Math.round(contractorDue)} format={short} sub={`${db.contractors.filter((c) => c.status === 'Active').length} active contractors`} />
+        <Kpi to="/inventory" tone="green" icon={<Boxes size={20} />} label="Stock value" value={Math.round(n.stockValue)} format={short} sub={`${n.stock.filter((r) => r.available > 0).length} items in hand`} />
+      </div>
+
+      <Box title="Where the work stands">
+        <div className="dash-flow">
+          {flow.map(([label, count, to, icon], i) => (
+            <Link key={label} to={to} className={count ? 'busy' : ''} style={{ '--i': i } as React.CSSProperties}><i>{icon}</i><b className="text-ink">{count}</b><span>{label}</span></Link>
+          ))}
+        </div>
+      </Box>
+
+      <div className="dash-row wide-left">
+        <Box title="Purchases and payments — last 6 months" to="/reports" link="Full report">
+          <div className="mb-2 flex justify-end gap-4 text-xs text-stone-500">
+            <span className="flex items-center gap-1.5"><i className="size-2 rounded-full bg-[#8c2f39]" />Purchases</span>
+            <span className="flex items-center gap-1.5"><i className="size-2 rounded-full bg-[#e08a2c]" />Payments</span>
+          </div>
+          <div className="dash-bars" role="img" aria-label={months.map((m) => `${m.label}: purchases ${rupees(m.purchases)}, payments ${rupees(m.payments)}`).join('; ')}>
+            {months.map((m, i) => (
+              <div key={m.key} style={{ '--i': i } as React.CSSProperties}>
+                <span className="tip"><b>{m.label}</b><br />Purchases {rupees(m.purchases)}<br />Payments {rupees(m.payments)}</span>
+                <div className="pair">
+                  <i style={{ height: `${(m.purchases / max) * 88}%`, background: 'linear-gradient(#b4515d, #7a2a32)' }} />
+                  <i style={{ height: `${(m.payments / max) * 88}%`, background: 'linear-gradient(#ffc078, #e08a2c)' }} />
+                </div>
+                <span className="month">{m.label}</span>
               </div>
             ))}
           </div>
-        </Card>
-        <Card title="Purchases by category">
-          {byCategory.map(([c, v]) => (
-            <div key={c} className="mb-2.5 text-xs"><div className="mb-1 flex justify-between"><span>{c}</span><b>{money(v)}</b></div><div className="h-1.5 rounded bg-stone-100"><div className="h-1.5 rounded bg-gold" style={{ width: `${(v / byCategory[0][1]) * 100}%` }} /></div></div>
-          ))}
-        </Card>
+        </Box>
+        <Box title="Needs your attention" flush>
+          {attention.length ? <ul className="dash-todo">{attention.map((a) => <li key={a.text}><Link to={a.to}><b className={a.tone}>{a.count}</b><span>{a.text}</span><ChevronRight size={15} /></Link></li>)}</ul> : <Empty text="Nothing needs attention." />}
+        </Box>
       </div>
-      <Card title="Site-wise overview" flush className="mb-4">
-        <Table search={false} rows={db.sites} columns={[
-          { head: 'Site', cell: (s) => <b>{s.name}</b> },
-          { head: 'Open requests', right: true, cell: (s) => n.requests.filter((r) => r.siteId === s.id && !['PO Issued', 'Rejected', 'Draft'].includes(r.status)).length },
-          { head: 'Open POs', right: true, cell: (s) => n.open.filter((o) => o.siteId === s.id).length },
-          { head: 'Purchase value', right: true, cell: (s) => money(C.sum(n.orders.filter((o) => o.siteId === s.id), (o) => C.poTotals(o.source).total)) },
-          { head: 'Materials in stock', right: true, cell: (s) => n.stock.filter((r) => r.siteId === s.id && r.available > 0).length },
-          { head: 'Status', cell: (s) => <Badge>{s.status}</Badge> },
-        ]} />
-      </Card>
-      <div className="grid gap-4 lg:grid-cols-2"><PendingList /><Recent /></div>
-    </>
+
+      <div className="dash-row">
+        <Box title="Project sites — material delivered" to="/sites" link="All sites">
+          <ul className="dash-top">
+            {db.sites.filter((s) => s.status === 'Active').map((s) => {
+              const orders = n.orders.filter((o) => o.siteId === s.id), percent = delivered(orders);
+              return (
+                <li key={s.id}><Link to="/sites" className="!py-2.5"><i>{s.code.slice(-1)}</i><span>{s.name}<small className="block !font-normal">{rupees(value(orders))} · {n.open.filter((o) => o.siteId === s.id).length} open PO</small></span><b>{percent}%</b><div className="meter"><div style={{ width: `${percent}%` }} /></div></Link></li>
+              );
+            })}
+          </ul>
+        </Box>
+        <Box title="Purchases by category" to="/reports" link="Details">
+          <div className="dash-donut">
+            <div className="relative">
+              <svg viewBox="0 0 100 100" className="mx-auto size-[190px] -rotate-90" role="img" aria-label={slices.map((c) => `${c.label} ${rupees(c.value)}`).join(', ')}>
+                {slices.map((c) => {
+                  const length = (c.value / bought) * 263.9, offset = -start;
+                  start += length;
+                  return <circle key={c.label} className="slice" cx="50" cy="50" r="42" fill="none" stroke={c.color} strokeWidth="13" strokeDasharray={`${Math.max(0.5, length - 1.2)} 263.9`} strokeDashoffset={offset}><title>{`${c.label}: ${rupees(c.value)}`}</title></circle>;
+                })}
+              </svg>
+              <div className="total"><b>{short(categories.length ? bought : 0)}</b><small>Before GST</small></div>
+            </div>
+            <ul className="dash-key">{slices.map((c) => <li key={c.label}><div><i style={{ background: c.color }} /><span>{c.label}</span><b>{short(c.value)}</b></div></li>)}</ul>
+          </div>
+        </Box>
+      </div>
+
+      <div className="dash-row">
+        <Box title="Top vendors" to="/vendors" link="All vendors">
+          {vendors.length ? <ul className="dash-top">{vendors.map(([id, v], i) => <li key={id}><Link to="/vendors"><i>{i + 1}</i><span>{vendorName(id)}</span><b>{short(v)}</b><div className="meter"><div style={{ width: `${(v / vendors[0][1]) * 100}%` }} /></div></Link></li>)}</ul> : <Empty text="No purchases yet." />}
+        </Box>
+        <Box title="Latest purchase orders" to="/orders" link="All orders" flush>
+          <ul className="pb-2">
+            {[...n.orders].reverse().slice(0, 5).map((o) => (
+              <li key={o.id} className="border-b border-stone-100 last:border-0">
+                <Link to={`/orders/${o.id}`} className="flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-stone-50">
+                  <span className="min-w-0"><b className="block truncate text-[13px] text-ink">{vendorName(o.vendorId)}</b><small>{o.no} · {rupees(C.poTotals(o.source).total)}</small></span>
+                  <Badge>{o.status}</Badge>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Box>
+      </div>
+    </div>
   );
 }
 
